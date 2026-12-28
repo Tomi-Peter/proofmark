@@ -184,6 +184,8 @@ private fun ProofMarkScreen() {
     var capturedPhotos by remember { mutableStateOf<List<Uri>>(emptyList()) }
     // 업체별 기기 코드. 섞여 있으면 카톡은 빔1대, 지쿠1대처럼 나누고 메일은 따로 보낸다.
     var groupCodes by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    // QR을 찍기 힘들 때 업체 칩을 탭해 대수를 직접 센다.
+    var manualCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var stampScale by remember { mutableStateOf(1f) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var location by remember { mutableStateOf<Location?>(null) }
@@ -595,9 +597,9 @@ private fun ProofMarkScreen() {
     }
 
     fun sendReportEmailDirect(record: Boolean = true) {
-        if (groupCodes.size > 1) {
+        if (effectiveGroups().size > 1) {
             val original = selectedOperator
-            groupCodes.keys.forEach { name ->
+            effectiveGroups().keys.forEach { name ->
                 OPERATORS.firstOrNull { it.name == name }?.let { op ->
                     selectedOperator = op
                     sendReportEmailDirect(record = false)
@@ -728,18 +730,30 @@ private fun ProofMarkScreen() {
 
     // 김포시 신고방 형식: 사진 첨부 + "주소 업체명(대수)" 예) ○○동 ○○아파트, 빔2
     // 대수는 입력한 기기번호 개수와 같다. 하나면 1대, 두 개면 2대.
+    fun effectiveGroups(): Map<String, Int> {
+        val manual = manualCounts.filterValues { it > 0 }
+        if (manual.isNotEmpty()) return manual
+        return groupCodes.mapValues { it.value.size }
+    }
+
     fun gimpoReportText(): String {
         // 장소는 입력이 아니라 현재 위치(GPS 주소)에서 자동으로 가져온다.
         val place = address
             .removePrefix("대한민국 ")
             .removePrefix("경기도 ")
             .ifBlank { placeName }
-        if (groupCodes.size > 1) {
-            val parts = groupCodes.entries.joinToString(", ") { (name, codes) ->
+        val groups = effectiveGroups()
+        if (groups.size > 1) {
+            val parts = groups.entries.joinToString(", ") { (name, count) ->
                 val short = name.substringBefore("·").replace("카카오T 바이크", "카카오")
-                "$short${codes.size}대"
+                "$short${count}대"
             }
             return "$place $parts"
+        }
+        if (groups.size == 1) {
+            val (name, count) = groups.entries.first()
+            val short = name.substringBefore("·").replace("카카오T 바이크", "카카오")
+            return "$place $short ${count}대"
         }
         val shortName = selectedOperator.name.substringBefore("·")
             .replace("카카오T 바이크", "카카오")
@@ -973,6 +987,47 @@ private fun ProofMarkScreen() {
             }
         }
 
+        Text(
+            "업체별 대수 · QR 못 찍으면 칩을 탭해 세기 (다시 탭하면 +1)",
+            modifier = Modifier.padding(horizontal = 16.dp),
+            fontSize = 12.sp,
+            color = Color.Gray
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OPERATORS.filter { it.name != "기타" }.forEach { operator ->
+                val count = manualCounts[operator.name] ?: 0
+                Box(
+                    modifier = Modifier
+                        .background(
+                            if (count > 0) Color(0xFFFF6B00) else Color(0xFFEEEEEE),
+                            RoundedCornerShape(50)
+                        )
+                        .clickable {
+                            manualCounts = manualCounts.toMutableMap().apply {
+                                this[operator.name] = count + 1
+                            }
+                            selectedOperator = operator
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        "${operator.name.substringBefore("·")} ${count}대 +",
+                        color = if (count > 0) Color.White else Color.Black,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            if (manualCounts.values.any { it > 0 }) {
+                TextButton(onClick = { manualCounts = emptyMap() }) { Text("대수 초기화") }
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1095,7 +1150,7 @@ private fun ProofMarkScreen() {
             Row {
                 TextButton(onClick = { copyReportText() }) { Text("문구 복사") }
                 if (capturedPhotos.isNotEmpty()) {
-                    TextButton(onClick = { capturedPhotos = emptyList(); groupCodes = emptyMap(); deviceNumber = "" }) { Text("사진 비우기") }
+                    TextButton(onClick = { capturedPhotos = emptyList(); groupCodes = emptyMap(); manualCounts = emptyMap(); deviceNumber = "" }) { Text("사진 비우기") }
                 }
             }
         }

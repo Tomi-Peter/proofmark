@@ -1388,6 +1388,7 @@ private fun ProofMarkScreen() {
             ) {
                 Button(
                     onClick = { exportHistory() },
+                    enabled = history.isNotEmpty(),
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEEEEEE), contentColor = Color.Black)
                 ) { Text("이력 백업 내보내기") }

@@ -1095,7 +1095,7 @@ private fun ProofMarkScreen() {
             Row {
                 TextButton(onClick = { copyReportText() }) { Text("문구 복사") }
                 if (capturedPhotos.isNotEmpty()) {
-                    TextButton(onClick = { capturedPhotos = emptyList() }) { Text("사진 비우기") }
+                    TextButton(onClick = { capturedPhotos = emptyList(); groupCodes = emptyMap(); deviceNumber = "" }) { Text("사진 비우기") }
                 }
             }
         }

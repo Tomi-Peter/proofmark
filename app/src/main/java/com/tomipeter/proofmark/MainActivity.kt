@@ -377,9 +377,12 @@ private fun ProofMarkScreen() {
                         Toast.makeText(context, "저장 위치를 확인하지 못했습니다", Toast.LENGTH_SHORT).show()
                         return
                     }
-                    // 원본은 그대로 두고, 시간·주소 스탬프를 합성한 신고용 사본을 따로 만든다.
+                    // 스탬프본만 남긴다. 원본은 합성 후 지운다.
                     Thread {
                         val stamped = createStampedCopy(saved)
+                        if (stamped != null) {
+                            runCatching { context.contentResolver.delete(saved, null, null) }
+                        }
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                             capturedPhotos = capturedPhotos + (stamped ?: saved)
                             // 사진 속 기기 코드(QR·바코드)를 읽어 기기번호와 대수를 채운다.

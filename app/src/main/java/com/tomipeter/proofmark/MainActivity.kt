@@ -314,14 +314,31 @@ private fun ProofMarkScreen() {
     // 촬영 원본 위에 시간·날짜·주소를 합성한 신고용 사본을 Pictures/ProofMark에 저장한다.
     fun createStampedCopy(source: Uri): Uri? {
         return runCatching {
-            val bitmap = context.contentResolver.openInputStream(source)?.use {
+            val rawBitmap = context.contentResolver.openInputStream(source)?.use {
                 BitmapFactory.decodeStream(it)
             } ?: return null
+            val rotation = runCatching {
+                context.contentResolver.openInputStream(source)?.use { input ->
+                    when (android.media.ExifInterface(input).getAttributeInt(
+                        android.media.ExifInterface.TAG_ORIENTATION,
+                        android.media.ExifInterface.ORIENTATION_NORMAL
+                    )) {
+                        android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                        android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                        android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                        else -> 0f
+                    }
+                } ?: 0f
+            }.getOrDefault(0f)
+            val bitmap = if (rotation != 0f) {
+                val matrix = android.graphics.Matrix().apply { postRotate(rotation) }
+                Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true)
+            } else rawBitmap
             val mutable = bitmap.copy(Bitmap.Config.ARGB_8888, true)
             val canvas = AndroidCanvas(mutable)
             val w = mutable.width.toFloat()
             val h = mutable.height.toFloat()
-            val barHeight = h * 0.16f
+            val barHeight = h * 0.14f
             val bg = Paint().apply { color = AndroidColor.argb(165, 0, 0, 0) }
             canvas.drawRect(RectF(0f, h - barHeight, w, h), bg)
             val accent = Paint().apply { color = AndroidColor.rgb(245, 166, 35) }
@@ -330,7 +347,7 @@ private fun ProofMarkScreen() {
             val timePaint = Paint().apply {
                 color = AndroidColor.WHITE
                 typeface = Typeface.DEFAULT_BOLD
-                textSize = barHeight * 0.42f
+                textSize = barHeight * 0.34f
                 isAntiAlias = true
             }
             val smallPaint = Paint().apply {
@@ -340,14 +357,14 @@ private fun ProofMarkScreen() {
             }
             val pad = w * 0.04f
             val timeText = SimpleDateFormat("HH:mm", Locale.KOREAN).format(now)
-            canvas.drawText(timeText, pad, h - barHeight * 0.48f, timePaint)
+            canvas.drawText(timeText, pad, h - barHeight * 0.42f, timePaint)
             val dateText = SimpleDateFormat("dd/MM/yyyy EEEE", Locale.KOREAN).format(now)
             canvas.drawText(dateText, pad, h - barHeight * 0.16f, smallPaint)
             val addrPaint = Paint(smallPaint).apply {
                 textSize = barHeight * 0.26f
                 typeface = Typeface.DEFAULT_BOLD
             }
-            canvas.drawText(address, pad, h - barHeight * 0.78f, addrPaint)
+            canvas.drawText(address, pad, h - barHeight * 0.82f, addrPaint)
             val name = "ProofMark_stamp_" +
                 SimpleDateFormat("yyyyMMdd_HHmmss", Locale.KOREAN).format(now) + ".jpg"
             val values = ContentValues().apply {
@@ -1194,7 +1211,7 @@ private fun ProofMarkScreen() {
                         }
                     },
                     update = { view -> view.setImageURI(capturedPhotos.last()) },
-                    modifier = Modifier.fillMaxWidth().height(180.dp).padding(horizontal = 16.dp)
+                    modifier = Modifier.fillMaxWidth().height(140.dp).padding(horizontal = 16.dp)
                 )
                 Text(
                     "신고 사진 ${capturedPhotos.size}장",

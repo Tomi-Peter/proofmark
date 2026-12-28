@@ -3,6 +3,7 @@ package com.tomipeter.proofmark
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ClipData
+import android.content.Context
 import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Intent
@@ -262,6 +263,64 @@ private fun ProofMarkScreen() {
         )
     }
 
+    fun deviceCount(): Int =
+        deviceNumber.split(",", " ", "/").map { it.trim() }.count { it.isNotEmpty() }
+            .coerceAtLeast(1)
+
+    // 촬영 원본 위에 시간·날짜·주소를 합성한 신고용 사본을 Pictures/ProofMark에 저장한다.
+    fun createStampedCopy(source: Uri): Uri? {
+        return runCatching {
+            val bitmap = context.contentResolver.openInputStream(source)?.use {
+                BitmapFactory.decodeStream(it)
+            } ?: return null
+            val mutable = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+            val canvas = AndroidCanvas(mutable)
+            val w = mutable.width.toFloat()
+            val h = mutable.height.toFloat()
+            val barHeight = h * 0.16f
+            val bg = Paint().apply { color = AndroidColor.argb(165, 0, 0, 0) }
+            canvas.drawRect(RectF(0f, h - barHeight, w, h), bg)
+            val accent = Paint().apply { color = AndroidColor.rgb(245, 166, 35) }
+            canvas.drawRect(RectF(0f, h - barHeight, w * 0.012f, h), accent)
+            val now = Date()
+            val timePaint = Paint().apply {
+                color = AndroidColor.WHITE
+                typeface = Typeface.DEFAULT_BOLD
+                textSize = barHeight * 0.42f
+                isAntiAlias = true
+            }
+            val smallPaint = Paint().apply {
+                color = AndroidColor.WHITE
+                textSize = barHeight * 0.24f
+                isAntiAlias = true
+            }
+            val pad = w * 0.04f
+            val timeText = SimpleDateFormat("HH:mm", Locale.KOREAN).format(now)
+            canvas.drawText(timeText, pad, h - barHeight * 0.48f, timePaint)
+            val dateText = SimpleDateFormat("dd/MM/yyyy EEEE", Locale.KOREAN).format(now)
+            canvas.drawText(dateText, pad, h - barHeight * 0.16f, smallPaint)
+            val addrPaint = Paint(smallPaint).apply {
+                textSize = barHeight * 0.26f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            canvas.drawText(address, pad, h - barHeight * 0.78f, addrPaint)
+            val name = "ProofMark_stamp_" +
+                SimpleDateFormat("yyyyMMdd_HHmmss", Locale.KOREAN).format(now) + ".jpg"
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/ProofMark")
+            }
+            val uri = context.contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+            ) ?: return null
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                mutable.compress(Bitmap.CompressFormat.JPEG, 92, out)
+            } ?: return null
+            uri
+        }.getOrNull()
+    }
+
     fun capture() {
         val name = "ProofMark_" +
             SimpleDateFormat("yyyyMMdd_HHmmss", Locale.KOREAN).format(Date()) + ".jpg"
@@ -333,60 +392,6 @@ private fun ProofMarkScreen() {
                 }
             }
         )
-    }
-
-    // 촬영 원본 위에 시간·날짜·주소를 합성한 신고용 사본을 Pictures/ProofMark에 저장한다.
-    fun createStampedCopy(source: Uri): Uri? {
-        return runCatching {
-            val bitmap = context.contentResolver.openInputStream(source)?.use {
-                BitmapFactory.decodeStream(it)
-            } ?: return null
-            val mutable = bitmap.copy(Bitmap.Config.ARGB_8888, true)
-            val canvas = AndroidCanvas(mutable)
-            val w = mutable.width.toFloat()
-            val h = mutable.height.toFloat()
-            val barHeight = h * 0.16f
-            val bg = Paint().apply { color = AndroidColor.argb(165, 0, 0, 0) }
-            canvas.drawRect(RectF(0f, h - barHeight, w, h), bg)
-            val accent = Paint().apply { color = AndroidColor.rgb(245, 166, 35) }
-            canvas.drawRect(RectF(0f, h - barHeight, w * 0.012f, h), accent)
-            val now = Date()
-            val timePaint = Paint().apply {
-                color = AndroidColor.WHITE
-                typeface = Typeface.DEFAULT_BOLD
-                textSize = barHeight * 0.42f
-                isAntiAlias = true
-            }
-            val smallPaint = Paint().apply {
-                color = AndroidColor.WHITE
-                textSize = barHeight * 0.24f
-                isAntiAlias = true
-            }
-            val pad = w * 0.04f
-            val timeText = SimpleDateFormat("HH:mm", Locale.KOREAN).format(now)
-            canvas.drawText(timeText, pad, h - barHeight * 0.48f, timePaint)
-            val dateText = SimpleDateFormat("dd/MM/yyyy EEEE", Locale.KOREAN).format(now)
-            canvas.drawText(dateText, pad, h - barHeight * 0.16f, smallPaint)
-            val addrPaint = Paint(smallPaint).apply {
-                textSize = barHeight * 0.26f
-                typeface = Typeface.DEFAULT_BOLD
-            }
-            canvas.drawText(address, pad, h - barHeight * 0.78f, addrPaint)
-            val name = "ProofMark_stamp_" +
-                SimpleDateFormat("yyyyMMdd_HHmmss", Locale.KOREAN).format(now) + ".jpg"
-            val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/ProofMark")
-            }
-            val uri = context.contentResolver.insert(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
-            ) ?: return null
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                mutable.compress(Bitmap.CompressFormat.JPEG, 92, out)
-            } ?: return null
-            uri
-        }.getOrNull()
     }
 
     fun reportSubject(): String {
@@ -487,10 +492,6 @@ private fun ProofMarkScreen() {
 
     // 김포시 신고방 형식: 사진 첨부 + "주소 업체명(대수)" 예) ○○동 ○○아파트, 빔2
     // 대수는 입력한 기기번호 개수와 같다. 하나면 1대, 두 개면 2대.
-    fun deviceCount(): Int =
-        deviceNumber.split(",", " ", "/").map { it.trim() }.count { it.isNotEmpty() }
-            .coerceAtLeast(1)
-
     fun gimpoReportText(): String {
         val place = placeName.ifBlank { address }
         val shortName = selectedOperator.name.substringBefore("·")

@@ -150,7 +150,9 @@ private fun ProofMarkScreen() {
     var selectedMode by remember { mutableStateOf("촬영") }
     var selectedOperator by remember { mutableStateOf(OPERATORS.first()) }
     var deviceNumber by remember { mutableStateOf("") }
-    var placeName by remember { mutableStateOf("") }
+    // 장소명은 기기에만 저장된다. 공개 저장소 코드에는 넣지 않는다.
+    val prefs = remember { context.getSharedPreferences("proofmark", Context.MODE_PRIVATE) }
+    var placeName by remember { mutableStateOf(prefs.getString("placeName", "") ?: "") }
     var capturedPhotos by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var stampScale by remember { mutableStateOf(1f) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -672,8 +674,11 @@ private fun ProofMarkScreen() {
         ) {
             OutlinedTextField(
                 value = placeName,
-                onValueChange = { placeName = it },
-                label = { Text("장소명 (신고방 형식)") },
+                onValueChange = {
+                    placeName = it
+                    prefs.edit().putString("placeName", it).apply()
+                },
+                label = { Text("장소명 (한 번 입력하면 기기에 저장)") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )

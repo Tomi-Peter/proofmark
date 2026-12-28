@@ -58,4 +58,7 @@ dependencies {
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     // 사진 속 업체 로고 글자(BEAM, GCOO 등) 인식
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // 메일 앱 없이 앱에서 바로 발송 (Gmail 앱 비밀번호 사용, 기기에만 저장)
+    implementation("com.sun.mail:android-mail:1.6.7")
+    implementation("com.sun.mail:android-activation:1.6.7")
 }

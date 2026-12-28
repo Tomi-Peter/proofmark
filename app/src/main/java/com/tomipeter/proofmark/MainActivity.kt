@@ -1,6 +1,21 @@
 package com.tomipeter.proofmark
 
 import android.Manifest
+import android.os.Handler
+import android.os.Looper
+import java.util.Properties
+import javax.activation.DataHandler
+import javax.mail.Authenticator
+import javax.mail.Message
+import javax.mail.Multipart
+import javax.mail.PasswordAuthentication
+import javax.mail.Session
+import javax.mail.Transport
+import javax.mail.internet.InternetAddress
+import javax.mail.internet.MimeBodyPart
+import javax.mail.internet.MimeMessage
+import javax.mail.internet.MimeMultipart
+import javax.mail.util.ByteArrayDataSource
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.Context
@@ -158,6 +173,9 @@ private fun ProofMarkScreen() {
     // 장소명은 기기에만 저장된다. 공개 저장소 코드에는 넣지 않는다.
     val prefs = remember { context.getSharedPreferences("proofmark", Context.MODE_PRIVATE) }
     var placeName by remember { mutableStateOf(prefs.getString("placeName", "") ?: "") }
+    // 발송용 Gmail과 앱 비밀번호는 기기에만 저장된다.
+    var senderEmail by remember { mutableStateOf(prefs.getString("senderEmail", "") ?: "") }
+    var senderAppPassword by remember { mutableStateOf(prefs.getString("senderAppPassword", "") ?: "") }
     var capturedPhotos by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var stampScale by remember { mutableStateOf(1f) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -513,6 +531,77 @@ private fun ProofMarkScreen() {
         }
     }
 
+    fun sendReportEmailDirect() {
+        val email = selectedOperator.email
+        if (email == null) {
+            Toast.makeText(context, "${selectedOperator.name}은(는) 이메일 신고 채널이 없습니다", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (capturedPhotos.isEmpty()) {
+            Toast.makeText(context, "먼저 사진을 촬영해 주세요", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (senderEmail.isBlank() || senderAppPassword.isBlank()) {
+            Toast.makeText(context, "아래에 발송용 Gmail과 앱 비밀번호를 한 번 입력해 주세요", Toast.LENGTH_LONG).show()
+            return
+        }
+        val subject = reportSubject()
+        val body = reportBody()
+        val photos = capturedPhotos
+        val from = senderEmail.trim()
+        val password = senderAppPassword.replace(" ", "")
+        Toast.makeText(context, "신고 메일 발송 중...", Toast.LENGTH_SHORT).show()
+        Thread {
+            val result = runCatching {
+                val props = Properties().apply {
+                    put("mail.smtp.auth", "true")
+                    put("mail.smtp.starttls.enable", "true")
+                    put("mail.smtp.host", "smtp.gmail.com")
+                    put("mail.smtp.port", "587")
+                }
+                val session = Session.getInstance(props, object : Authenticator() {
+                    override fun getPasswordAuthentication() =
+                        PasswordAuthentication(from, password)
+                })
+                val message = MimeMessage(session).apply {
+                    setFrom(InternetAddress(from))
+                    email.split(",").map { it.trim() }.forEach {
+                        addRecipient(Message.RecipientType.TO, InternetAddress(it))
+                    }
+                    setSubject(subject, "UTF-8")
+                    val multipart: Multipart = MimeMultipart()
+                    multipart.addBodyPart(MimeBodyPart().apply {
+                        setText(body, "UTF-8")
+                    })
+                    photos.forEachIndexed { index, uri ->
+                        val bytes = context.contentResolver.openInputStream(uri)?.readBytes()
+                        if (bytes != null) {
+                            multipart.addBodyPart(MimeBodyPart().apply {
+                                dataHandler = DataHandler(
+                                    ByteArrayDataSource(bytes, "image/jpeg")
+                                )
+                                fileName = "proofmark_${index + 1}.jpg"
+                            })
+                        }
+                    }
+                    setContent(multipart)
+                }
+                Transport.send(message)
+            }
+            Handler(Looper.getMainLooper()).post {
+                if (result.isSuccess) {
+                    Toast.makeText(context, "신고 메일 발송 완료", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        "발송 실패: ${result.exceptionOrNull()?.message ?: "확인 필요"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }.start()
+    }
+
     fun callOperator() {
         val phone = selectedOperator.phone
         if (phone == null) {
@@ -821,8 +910,8 @@ private fun ProofMarkScreen() {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(onClick = { sendReportEmail() }, modifier = Modifier.weight(1f)) {
-                Text("이메일 신고")
+            Button(onClick = { sendReportEmailDirect() }, modifier = Modifier.weight(1f)) {
+                Text("이메일 바로 보내기")
             }
             Button(onClick = { callOperator() }, modifier = Modifier.weight(1f)) {
                 Text("전화 신고")
@@ -830,6 +919,31 @@ private fun ProofMarkScreen() {
             Button(onClick = { openReportPage() }, modifier = Modifier.weight(1f)) {
                 Text("웹·카톡 신고")
             }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = senderEmail,
+                onValueChange = {
+                    senderEmail = it
+                    prefs.edit().putString("senderEmail", it).apply()
+                },
+                label = { Text("발송용 Gmail (기기에만 저장)") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = senderAppPassword,
+                onValueChange = {
+                    senderAppPassword = it
+                    prefs.edit().putString("senderAppPassword", it).apply()
+                },
+                label = { Text("Gmail 앱 비밀번호") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
         }
         Button(
             onClick = { openGimpoReportRoom() },

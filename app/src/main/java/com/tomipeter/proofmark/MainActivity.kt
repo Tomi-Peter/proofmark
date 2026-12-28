@@ -1448,7 +1448,7 @@ private fun ProofMarkScreen() {
             modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            listOf("촬영", "신고", "이력", "지도").forEach { mode ->
+            listOf("촬영", "신고", "지도", "이력").forEach { mode ->
                 Text(
                     mode,
                     modifier = Modifier.clickable { selectedMode = mode }.padding(8.dp),

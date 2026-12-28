@@ -2,8 +2,17 @@ package com.tomipeter.proofmark
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Color as AndroidColor
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.net.Uri
 import android.content.pm.PackageManager
 import android.location.Geocoder
@@ -138,7 +147,7 @@ private fun ProofMarkScreen() {
     var selectedMode by remember { mutableStateOf("촬영") }
     var selectedOperator by remember { mutableStateOf(OPERATORS.first()) }
     var deviceNumber by remember { mutableStateOf("") }
-    var lastPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var capturedPhotos by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var stampScale by remember { mutableStateOf(1f) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var location by remember { mutableStateOf<Location?>(null) }
@@ -263,10 +272,23 @@ private fun ProofMarkScreen() {
             ContextCompat.getMainExecutor(context),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    lastPhotoUri = output.savedUri
-                    Toast.makeText(
-                        context, "원본 저장 완료: Pictures/ProofMark", Toast.LENGTH_SHORT
-                    ).show()
+                    val saved = output.savedUri
+                    if (saved == null) {
+                        Toast.makeText(context, "저장 위치를 확인하지 못했습니다", Toast.LENGTH_SHORT).show()
+                        return
+                    }
+                    // 원본은 그대로 두고, 시간·주소 스탬프를 합성한 신고용 사본을 따로 만든다.
+                    Thread {
+                        val stamped = createStampedCopy(saved)
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            capturedPhotos = capturedPhotos + (stamped ?: saved)
+                            Toast.makeText(
+                                context,
+                                "저장 완료 · 신고 사진 ${capturedPhotos.size}장",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }.start()
                 }
 
                 override fun onError(exception: ImageCaptureException) {
@@ -276,6 +298,60 @@ private fun ProofMarkScreen() {
                 }
             }
         )
+    }
+
+    // 촬영 원본 위에 시간·날짜·주소를 합성한 신고용 사본을 Pictures/ProofMark에 저장한다.
+    fun createStampedCopy(source: Uri): Uri? {
+        return runCatching {
+            val bitmap = context.contentResolver.openInputStream(source)?.use {
+                BitmapFactory.decodeStream(it)
+            } ?: return null
+            val mutable = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+            val canvas = AndroidCanvas(mutable)
+            val w = mutable.width.toFloat()
+            val h = mutable.height.toFloat()
+            val barHeight = h * 0.16f
+            val bg = Paint().apply { color = AndroidColor.argb(165, 0, 0, 0) }
+            canvas.drawRect(RectF(0f, h - barHeight, w, h), bg)
+            val accent = Paint().apply { color = AndroidColor.rgb(245, 166, 35) }
+            canvas.drawRect(RectF(0f, h - barHeight, w * 0.012f, h), accent)
+            val now = Date()
+            val timePaint = Paint().apply {
+                color = AndroidColor.WHITE
+                typeface = Typeface.DEFAULT_BOLD
+                textSize = barHeight * 0.42f
+                isAntiAlias = true
+            }
+            val smallPaint = Paint().apply {
+                color = AndroidColor.WHITE
+                textSize = barHeight * 0.24f
+                isAntiAlias = true
+            }
+            val pad = w * 0.04f
+            val timeText = SimpleDateFormat("HH:mm", Locale.KOREAN).format(now)
+            canvas.drawText(timeText, pad, h - barHeight * 0.48f, timePaint)
+            val dateText = SimpleDateFormat("dd/MM/yyyy EEEE", Locale.KOREAN).format(now)
+            canvas.drawText(dateText, pad, h - barHeight * 0.16f, smallPaint)
+            val addrPaint = Paint(smallPaint).apply {
+                textSize = barHeight * 0.26f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            canvas.drawText(address, pad, h - barHeight * 0.78f, addrPaint)
+            val name = "ProofMark_stamp_" +
+                SimpleDateFormat("yyyyMMdd_HHmmss", Locale.KOREAN).format(now) + ".jpg"
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/ProofMark")
+            }
+            val uri = context.contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+            ) ?: return null
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                mutable.compress(Bitmap.CompressFormat.JPEG, 92, out)
+            } ?: return null
+            uri
+        }.getOrNull()
     }
 
     fun reportSubject(): String {
@@ -294,7 +370,7 @@ private fun ProofMarkScreen() {
             - 위치: $address
             - 기기번호: $device
             - 촬영 시각: $whenText
-            - 첨부: 시간·위치가 표시된 현장 사진
+            - 첨부: 시간·위치가 표시된 현장 사진 ${capturedPhotos.size}장
 
             다음 조치를 요청합니다.
             1. 해당 기기의 즉시 수거와 수거 완료 시각 회신
@@ -303,6 +379,14 @@ private fun ProofMarkScreen() {
 
             감사합니다.
         """.trimIndent()
+    }
+
+    fun copyReportText() {
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText("ProofMark 신고 문구", reportSubject() + "\n\n" + reportBody())
+        )
+        Toast.makeText(context, "신고 문구를 복사했습니다. 붙여넣기 하세요", Toast.LENGTH_SHORT).show()
     }
 
     fun sendReportEmail() {
@@ -314,17 +398,16 @@ private fun ProofMarkScreen() {
             ).show()
             return
         }
-        val photo = lastPhotoUri
-        if (photo == null) {
+        if (capturedPhotos.isEmpty()) {
             Toast.makeText(context, "먼저 사진을 촬영해 주세요", Toast.LENGTH_SHORT).show()
             return
         }
-        val intent = Intent(Intent.ACTION_SEND).apply {
+        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
             type = "image/jpeg"
             putExtra(Intent.EXTRA_EMAIL, email.split(",").map { it.trim() }.toTypedArray())
             putExtra(Intent.EXTRA_SUBJECT, reportSubject())
             putExtra(Intent.EXTRA_TEXT, reportBody())
-            putExtra(Intent.EXTRA_STREAM, photo)
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(capturedPhotos))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         runCatching {
@@ -359,6 +442,7 @@ private fun ProofMarkScreen() {
             ).show()
             return
         }
+        copyReportText()
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }.onFailure {
@@ -563,13 +647,26 @@ private fun ProofMarkScreen() {
                 Text("웹·카톡 신고")
             }
         }
-        if (lastPhotoUri == null) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Text(
-                "촬영 후 이메일 신고를 누르면 사진이 자동 첨부됩니다",
-                modifier = Modifier.align(Alignment.CenterHorizontally),
+                if (capturedPhotos.isEmpty()) {
+                    "촬영하면 스탬프본이 신고 사진으로 쌓입니다"
+                } else {
+                    "신고 사진 ${capturedPhotos.size}장 준비됨"
+                },
                 color = Color.Gray,
                 fontSize = 12.sp
             )
+            Row {
+                TextButton(onClick = { copyReportText() }) { Text("문구 복사") }
+                if (capturedPhotos.isNotEmpty()) {
+                    TextButton(onClick = { capturedPhotos = emptyList() }) { Text("사진 비우기") }
+                }
+            }
         }
 
         // 셔터 영역

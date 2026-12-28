@@ -575,6 +575,35 @@ private fun ProofMarkScreen() {
         }
     }
 
+    // 피클 앱에 전화 신고를 맡긴다. 요청 문구를 복사하고 피클 앱을 연다.
+    fun openPickleCall() {
+        val phone = selectedOperator.phone
+        if (phone == null) {
+            Toast.makeText(
+                context, "${selectedOperator.name}은(는) 전화 신고 번호가 없습니다",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val request = "${selectedOperator.name} 고객센터 $phone 로 전화해서 신고해줘. " +
+            "위치는 $address, 기기번호는 ${deviceNumber.ifBlank { "미확인" }}, " +
+            "${deviceCount()}대가 보행로에 무단 방치돼 있어. " +
+            "즉시 수거와 수거 완료 시각 회신, 반납 금지 구역(지오펜싱) 등 재발 방지 대책을 요구해줘."
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(ClipData.newPlainText("피클 전화 신고 요청", request))
+        val launch = context.packageManager.getLaunchIntentForPackage("com.pickle.client")
+        if (launch != null) {
+            Toast.makeText(
+                context, "요청 문구 복사됨 · 피클에 붙여넣어 주세요", Toast.LENGTH_LONG
+            ).show()
+            runCatching { context.startActivity(launch) }
+        } else {
+            Toast.makeText(
+                context, "피클 앱이 없습니다 · 요청 문구는 복사됐습니다", Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     val now = Date(nowMillis)
     val timeText = SimpleDateFormat("HH:mm", Locale.KOREAN).format(now)
     val dateText = SimpleDateFormat("dd/MM/yyyy", Locale.KOREAN).format(now)
@@ -795,6 +824,12 @@ private fun ProofMarkScreen() {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         ) {
             Text("김포시 공유 신고방 열기 (문구 자동 복사)")
+        }
+        Button(
+            onClick = { openPickleCall() },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+        ) {
+            Text("피클에게 전화 맡기기 (요청 문구 자동 복사)")
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

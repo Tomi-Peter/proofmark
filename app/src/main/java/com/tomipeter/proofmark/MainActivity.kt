@@ -171,6 +171,19 @@ private fun ProofMarkScreen() {
             .build()
     }
 
+    var pendingCallPhone by remember { mutableStateOf<String?>(null) }
+    val callPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val phone = pendingCallPhone
+        pendingCallPhone = null
+        if (phone != null) {
+            val action = if (granted) Intent.ACTION_CALL else Intent.ACTION_DIAL
+            runCatching {
+                context.startActivity(Intent(action, Uri.parse("tel:$phone")))
+            }
+        }
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
@@ -509,10 +522,15 @@ private fun ProofMarkScreen() {
             ).show()
             return
         }
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
-        }.onFailure {
-            Toast.makeText(context, "전화 앱을 열 수 없습니다", Toast.LENGTH_SHORT).show()
+        if (hasPermission(context, Manifest.permission.CALL_PHONE)) {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:$phone")))
+            }.onFailure {
+                Toast.makeText(context, "전화를 걸 수 없습니다", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            pendingCallPhone = phone
+            callPermissionLauncher.launch(Manifest.permission.CALL_PHONE)
         }
     }
 

@@ -865,6 +865,8 @@ private fun ProofMarkScreen() {
     }
 
     fun exportHistory() {
+        }
+        if (selectedMode == "이력") {
         if (history.isEmpty()) {
             Toast.makeText(context, "내보낼 이력이 없습니다", Toast.LENGTH_SHORT).show()
             return
@@ -1039,8 +1041,8 @@ private fun ProofMarkScreen() {
             }
         }
 
-        // 카메라 프리뷰 + 스탬프
-        Box(
+        // 카메라 프리뷰 + 스탬프 (촬영 화면에서만)
+        if (selectedMode == "촬영") Box(
             modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black)
         ) {
             if (hasCameraPermission) {
@@ -1181,15 +1183,9 @@ private fun ProofMarkScreen() {
                 fontSize = 13.sp,
                 color = Color.Gray
             )
-        } else if (selectedMode != "촬영") {
-            Text(
-                "$selectedMode 모드는 2차 기능입니다",
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
-                color = Color.Gray,
-                fontSize = 13.sp
-            )
         }
 
+        if (selectedMode == "신고") {
         // 운영사 파악: 색상 힌트로 고르고, 자동 인식(로고/OCR)은 2차에서 붙인다.
         Row(
             modifier = Modifier.fillMaxWidth()
@@ -1219,7 +1215,7 @@ private fun ProofMarkScreen() {
         }
 
         Text(
-            "업체별 대수 · 사진에서 자동으로 세고, 틀리면 버튼으로 고치기",
+            "업체별 대수 (사진 자동 · 버튼으로 수정)",
             modifier = Modifier.padding(horizontal = 16.dp),
             fontSize = 12.sp,
             color = Color.Gray
@@ -1267,7 +1263,7 @@ private fun ProofMarkScreen() {
             OutlinedTextField(
                 value = deviceNumber,
                 onValueChange = { deviceNumber = it.uppercase() },
-                label = { Text("기기번호 (여러 대는 쉼표로, 예: CG926, BL626)") },
+                label = { Text("기기번호 (쉼표로 여러 대)") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
@@ -1284,7 +1280,7 @@ private fun ProofMarkScreen() {
                     placeName = it
                     prefs.edit().putString("placeName", it).apply()
                 },
-                label = { Text("장소명 (비워 두면 GPS 주소 자동)") },
+                label = { Text("장소명 (비우면 GPS 자동)") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
@@ -1334,25 +1330,25 @@ private fun ProofMarkScreen() {
             onClick = { oneTouchReport() },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
-            Text("원터치 전체 신고 (메일 발송 + 신고방 열기)")
+            Text("원터치 전체 신고")
         }
         Button(
             onClick = { openGimpoReportRoom() },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         ) {
-            Text("김포시 오픈채팅 신고방 열기 (문구 자동 복사)")
+            Text("김포시 신고방 열기")
         }
         Button(
             onClick = { openCivilComplaint() },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
-            Text("반복신고 민원 · 안전신문고 (문구 자동 복사)")
+            Text("반복신고 민원 · 안전신문고")
         }
         Button(
             onClick = { openPickleCall() },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
-            Text("피클에게 전화 맡기기 (자동 전달)")
+            Text("피클 전화 맡기기")
         }
         if (history.isEmpty()) {
             TextButton(
@@ -1386,7 +1382,8 @@ private fun ProofMarkScreen() {
                 }
             }
         }
-        Row(
+        }
+        if (selectedMode == "촬영" || selectedMode == "신고") Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -1409,7 +1406,7 @@ private fun ProofMarkScreen() {
         }
 
         // 셔터 영역
-        Row(
+        if (selectedMode == "촬영") Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween

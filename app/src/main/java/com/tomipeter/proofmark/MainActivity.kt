@@ -565,6 +565,26 @@ private fun ProofMarkScreen() {
         clipboard.setPrimaryClip(
             ClipData.newPlainText("김포시 신고방 문구", gimpoReportText())
         )
+        // 사진과 문구를 카카오톡으로 바로 넘긴다. 신고방만 고르면 된다.
+        if (capturedPhotos.isNotEmpty()) {
+            val share = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = "image/*"
+                putExtra(Intent.EXTRA_TEXT, gimpoReportText())
+                putParcelableArrayListExtra(
+                    Intent.EXTRA_STREAM, ArrayList(capturedPhotos)
+                )
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                setPackage("com.kakao.talk")
+            }
+            val shared = runCatching { context.startActivity(share) }.isSuccess
+            if (shared) {
+                Toast.makeText(
+                    context, "김포시 신고방을 골라 주세요 · 사진과 문구가 들어갑니다",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+        }
         Toast.makeText(
             context, "신고방 형식 복사: ${gimpoReportText()}", Toast.LENGTH_SHORT
         ).show()
@@ -832,7 +852,7 @@ private fun ProofMarkScreen() {
             onClick = { openGimpoReportRoom() },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         ) {
-            Text("김포시 공유 신고방 열기 (문구 자동 복사)")
+            Text("김포시 신고방에 사진·문구 보내기")
         }
         Button(
             onClick = { openPickleCall() },

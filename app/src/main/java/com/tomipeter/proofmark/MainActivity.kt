@@ -182,6 +182,8 @@ private fun ProofMarkScreen() {
         )
     }
     var capturedPhotos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    // 업체별 기기 코드. 섞여 있으면 카톡은 빔1대, 지쿠1대처럼 나누고 메일은 따로 보낸다.
+    var groupCodes by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var stampScale by remember { mutableStateOf(1f) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var location by remember { mutableStateOf<Location?>(null) }
@@ -459,6 +461,13 @@ private fun ProofMarkScreen() {
                                             deviceNumber =
                                                 (existing + codes).distinct()
                                                     .joinToString(", ")
+                                            val groupOperator = detected ?: colorOperator
+                                                ?: selectedOperator.name
+                                            groupCodes = groupCodes.toMutableMap().apply {
+                                                this[groupOperator] =
+                                                    ((this[groupOperator] ?: emptyList()) + codes)
+                                                        .distinct()
+                                            }
                                             Toast.makeText(
                                                 context,
                                                 "기기 코드 ${codes.size}개 인식 · 총 ${deviceCount()}대",
@@ -586,6 +595,18 @@ private fun ProofMarkScreen() {
     }
 
     fun sendReportEmailDirect(record: Boolean = true) {
+        if (groupCodes.size > 1) {
+            val original = selectedOperator
+            groupCodes.keys.forEach { name ->
+                OPERATORS.firstOrNull { it.name == name }?.let { op ->
+                    selectedOperator = op
+                    sendReportEmailDirect(record = false)
+                }
+            }
+            selectedOperator = original
+            if (record) recordHistory("이메일 업체별")
+            return
+        }
         val email = selectedOperator.email
         if (email == null) {
             Toast.makeText(context, "${selectedOperator.name}은(는) 이메일 신고 채널이 없습니다", Toast.LENGTH_LONG).show()
@@ -713,6 +734,13 @@ private fun ProofMarkScreen() {
             .removePrefix("대한민국 ")
             .removePrefix("경기도 ")
             .ifBlank { placeName }
+        if (groupCodes.size > 1) {
+            val parts = groupCodes.entries.joinToString(", ") { (name, codes) ->
+                val short = name.substringBefore("·").replace("카카오T 바이크", "카카오")
+                "$short${codes.size}대"
+            }
+            return "$place $parts"
+        }
         val shortName = selectedOperator.name.substringBefore("·")
             .replace("카카오T 바이크", "카카오")
         return "$place $shortName ${deviceCount()}대"

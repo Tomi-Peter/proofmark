@@ -55,6 +55,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1202,6 +1203,9 @@ private fun ProofMarkScreen() {
             )
         }
 
+        if (selectedMode == "신고" || selectedMode == "이력") Column(
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+        ) {
         if (selectedMode == "신고") {
             if (capturedPhotos.isNotEmpty()) {
                 AndroidView(
@@ -1462,6 +1466,7 @@ private fun ProofMarkScreen() {
             }
         }
         }
+        }
         if (selectedMode == "촬영" || selectedMode == "신고") Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1519,9 +1524,6 @@ private fun ProofMarkScreen() {
             }
         }
 
-        if (selectedMode != "촬영" && selectedMode != "지도") {
-            Spacer(Modifier.weight(1f))
-        }
         // 모드 탭
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),

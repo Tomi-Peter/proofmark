@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.common.InputImage
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -288,6 +290,33 @@ private fun ProofMarkScreen() {
                         val stamped = createStampedCopy(saved)
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                             capturedPhotos = capturedPhotos + (stamped ?: saved)
+                            // 사진 속 기기 코드(QR·바코드)를 읽어 기기번호와 대수를 채운다.
+                            // 한 대 이상이면 코드가 여러 개 찍히므로 코드 개수 = 대수.
+                            runCatching {
+                                val image = InputImage.fromFilePath(context, saved)
+                                BarcodeScanning.getClient().process(image)
+                                    .addOnSuccessListener { barcodes ->
+                                        val codes = barcodes
+                                            .mapNotNull { it.rawValue }
+                                            .map { it.trim() }
+                                            .filter { it.isNotEmpty() }
+                                            .distinct()
+                                        if (codes.isNotEmpty()) {
+                                            val existing = deviceNumber
+                                                .split(",", " ", "/")
+                                                .map { it.trim() }
+                                                .filter { it.isNotEmpty() }
+                                            deviceNumber =
+                                                (existing + codes).distinct()
+                                                    .joinToString(", ")
+                                            Toast.makeText(
+                                                context,
+                                                "기기 코드 ${codes.size}개 인식 · 총 ${deviceCount()}대",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                            }
                             Toast.makeText(
                                 context,
                                 "저장 완료 · 신고 사진 ${capturedPhotos.size}장",

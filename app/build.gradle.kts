@@ -53,4 +53,7 @@ dependencies {
     implementation("androidx.camera:camera-camera2:$cameraX")
     implementation("androidx.camera:camera-lifecycle:$cameraX")
     implementation("androidx.camera:camera-view:$cameraX")
+
+    // 사진 속 QR·바코드(기기 코드) 인식: 코드 개수가 곧 대수
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
 }

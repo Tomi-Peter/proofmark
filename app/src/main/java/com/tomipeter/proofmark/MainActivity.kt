@@ -176,6 +176,11 @@ private fun ProofMarkScreen() {
     // 발송용 Gmail과 앱 비밀번호는 기기에만 저장된다.
     var senderEmail by remember { mutableStateOf(prefs.getString("senderEmail", "") ?: "") }
     var senderAppPassword by remember { mutableStateOf(prefs.getString("senderAppPassword", "") ?: "") }
+    var history by remember {
+        mutableStateOf(
+            (prefs.getString("history", "") ?: "").lines().filter { it.isNotBlank() }
+        )
+    }
     var capturedPhotos by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var stampScale by remember { mutableStateOf(1f) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -471,6 +476,18 @@ private fun ProofMarkScreen() {
         )
     }
 
+    fun repeatCount(): Int = history.count {
+        val parts = it.split("|")
+        parts.size >= 3 && parts[1] == address && parts[2] == selectedOperator.name
+    }
+
+    fun recordHistory(channel: String) {
+        val whenText = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.KOREAN).format(Date())
+        val entry = "$whenText|$address|${selectedOperator.name}|${deviceNumber.ifBlank { "미확인" }}|$channel"
+        history = (listOf(entry) + history).take(200)
+        prefs.edit().putString("history", history.joinToString("\n")).apply()
+    }
+
     fun reportSubject(): String {
         val device = deviceNumber.ifBlank { "기기번호 미확인" }
         return "[불법주차 신고] $address ${selectedOperator.name} $device 무단 방치"
@@ -483,6 +500,7 @@ private fun ProofMarkScreen() {
             안녕하세요.
 
             아래 위치 보행로에 ${selectedOperator.name} 기기가 무단 방치되어 있어 신고합니다.
+            ${if (repeatCount() > 0) "이 장소는 이전에도 ${repeatCount()}회 신고한 반복 발생 지점입니다. 이번이 ${repeatCount() + 1}번째 신고입니다." else ""}
 
             - 위치: $address
             - 기기번호: $device
@@ -553,6 +571,7 @@ private fun ProofMarkScreen() {
         val photos = capturedPhotos
         val from = senderEmail.trim()
         val password = senderAppPassword.replace(" ", "")
+        recordHistory("이메일")
         Toast.makeText(context, "신고 메일 발송 중...", Toast.LENGTH_SHORT).show()
         Thread {
             val result = runCatching {
@@ -657,6 +676,7 @@ private fun ProofMarkScreen() {
     }
 
     fun openGimpoReportRoom() {
+        recordHistory("김포시 신고방")
         // 오픈채팅방이라 공유로는 못 보낸다. 문구를 복사하고 방을 바로 연다.
         val clipboard = context.getSystemService(ClipboardManager::class.java)
         clipboard.setPrimaryClip(
@@ -676,6 +696,7 @@ private fun ProofMarkScreen() {
 
     // 피클 앱에 전화 신고를 맡긴다. 요청 문구를 복사하고 피클 앱을 연다.
     fun openPickleCall() {
+        recordHistory("피클 전화")
         val phone = selectedOperator.phone
         if (phone == null) {
             Toast.makeText(
@@ -963,6 +984,22 @@ private fun ProofMarkScreen() {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
             Text("피클에게 전화 맡기기 (자동 전달)")
+        }
+        if (history.isNotEmpty()) {
+            Text(
+                "신고 이력 ${history.size}건 · 이 장소 ${selectedOperator.name} ${repeatCount()}회",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                fontWeight = FontWeight.Bold
+            )
+            history.take(5).forEach { entry ->
+                val parts = entry.split("|")
+                if (parts.size >= 5) {
+                    Text(
+                        "${parts[0]} · ${parts[2]} ${parts[3]} · ${parts[4]}",
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

@@ -359,6 +359,34 @@ private fun ProofMarkScreen() {
         }.getOrNull()
     }
 
+    fun detectOperatorByColor(uri: Uri): String? {
+        return runCatching {
+            val input = context.contentResolver.openInputStream(uri) ?: return null
+            val bitmap = BitmapFactory.decodeStream(input) ?: return null
+            val small = Bitmap.createScaledBitmap(bitmap, 120, 120, true)
+            var purple = 0; var mint = 0; var yellow = 0; var blue = 0; var total = 0
+            val hsv = FloatArray(3)
+            for (x in 0 until 120 step 2) {
+                for (y in 0 until 100 step 2) {
+                    AndroidColor.colorToHSV(small.getPixel(x, y), hsv)
+                    total++
+                    if (hsv[1] < 0.35f || hsv[2] < 0.15f) continue
+                    when {
+                        hsv[0] in 250f..320f -> purple++
+                        hsv[0] in 90f..175f -> mint++
+                        hsv[0] in 35f..70f -> yellow++
+                        hsv[0] in 190f..250f -> blue++
+                    }
+                }
+            }
+            val best = listOf(
+                "빔·뉴론" to purple, "지쿠" to mint,
+                "카카오T 바이크" to yellow, "일레클" to blue
+            ).maxByOrNull { it.second }
+            if (best != null && best.second > total * 0.03) best.first else null
+        }.getOrNull()
+    }
+
     fun capture() {
         val name = "ProofMark_" +
             SimpleDateFormat("yyyyMMdd_HHmmss", Locale.KOREAN).format(Date()) + ".jpg"
@@ -385,11 +413,16 @@ private fun ProofMarkScreen() {
                     // 스탬프본만 남긴다. 원본은 합성 후 지운다.
                     Thread {
                         val stamped = createStampedCopy(saved)
+                        val colorOperator = detectOperatorByColor(stamped ?: saved)
                         if (stamped != null) {
                             runCatching { context.contentResolver.delete(saved, null, null) }
                         }
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                             capturedPhotos = capturedPhotos + (stamped ?: saved)
+                            if (colorOperator != null) {
+                                OPERATORS.firstOrNull { it.name == colorOperator }
+                                    ?.let { selectedOperator = it }
+                            }
                             // 사진 속 기기 코드(QR·바코드)를 읽어 기기번호와 대수를 채운다.
                             // 한 대 이상이면 코드가 여러 개 찍히므로 코드 개수 = 대수.
                             runCatching {

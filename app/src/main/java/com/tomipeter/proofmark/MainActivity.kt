@@ -591,16 +591,25 @@ private fun ProofMarkScreen() {
             "즉시 수거와 수거 완료 시각 회신, 반납 금지 구역(지오펜싱) 등 재발 방지 대책을 요구해줘."
         val clipboard = context.getSystemService(ClipboardManager::class.java)
         clipboard.setPrimaryClip(ClipData.newPlainText("피클 전화 신고 요청", request))
-        val launch = context.packageManager.getLaunchIntentForPackage("com.pickle.client")
-        if (launch != null) {
-            Toast.makeText(
-                context, "요청 문구 복사됨 · 피클에 붙여넣어 주세요", Toast.LENGTH_LONG
-            ).show()
-            runCatching { context.startActivity(launch) }
-        } else {
-            Toast.makeText(
-                context, "피클 앱이 없습니다 · 요청 문구는 복사됐습니다", Toast.LENGTH_LONG
-            ).show()
+        // 공유 인텐트로 요청 문구를 피클에 바로 넘긴다. 붙여넣기가 필요 없다.
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, request)
+            setPackage("com.pickle.client")
+        }
+        val shared = runCatching { context.startActivity(share) }.isSuccess
+        if (!shared) {
+            val launch = context.packageManager.getLaunchIntentForPackage("com.pickle.client")
+            if (launch != null) {
+                Toast.makeText(
+                    context, "요청 문구 복사됨 · 피클에 붙여넣어 주세요", Toast.LENGTH_LONG
+                ).show()
+                runCatching { context.startActivity(launch) }
+            } else {
+                Toast.makeText(
+                    context, "피클 앱이 없습니다 · 요청 문구는 복사됐습니다", Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
@@ -829,7 +838,7 @@ private fun ProofMarkScreen() {
             onClick = { openPickleCall() },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
         ) {
-            Text("피클에게 전화 맡기기 (요청 문구 자동 복사)")
+            Text("피클에게 전화 맡기기 (자동 전달)")
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

@@ -150,7 +150,7 @@ private fun ProofMarkScreen() {
     var selectedMode by remember { mutableStateOf("촬영") }
     var selectedOperator by remember { mutableStateOf(OPERATORS.first()) }
     var deviceNumber by remember { mutableStateOf("") }
-    var placeName by remember { mutableStateOf("") }
+    var placeName by remember { mutableStateOf("마산동 자이더빌리지 4단지") }
     var deviceCount by remember { mutableStateOf(1) }
     var capturedPhotos by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var stampScale by remember { mutableStateOf(1f) }
@@ -669,7 +669,7 @@ private fun ProofMarkScreen() {
             OutlinedTextField(
                 value = placeName,
                 onValueChange = { placeName = it },
-                label = { Text("장소명 (예: 마산동 자이더빌리지)") },
+                label = { Text("장소명 (신고방 형식)") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )

@@ -682,6 +682,58 @@ private fun ProofMarkScreen() {
         }
     }
 
+
+    // 김포시 신고방 형식: 사진 첨부 + "주소 업체명(대수)" 예) ○○동 ○○아파트, 빔2
+    // 대수는 입력한 기기번호 개수와 같다. 하나면 1대, 두 개면 2대.
+    fun effectiveGroups(): Map<String, Int> {
+        val manual = manualCounts.filterValues { it > 0 }
+        if (manual.isNotEmpty()) return manual
+        return groupCodes.mapValues { it.value.size }
+    }
+
+    fun gimpoReportText(): String {
+        // 장소는 입력이 아니라 현재 위치(GPS 주소)에서 자동으로 가져온다.
+        val place = address
+            .removePrefix("대한민국 ")
+            .removePrefix("경기도 ")
+            .ifBlank { placeName }
+        val groups = effectiveGroups()
+        if (groups.size > 1) {
+            val parts = groups.entries.joinToString(", ") { (name, count) ->
+                val short = name.substringBefore("·").replace("카카오T 바이크", "카카오")
+                "$short${count}대"
+            }
+            return "$place $parts"
+        }
+        if (groups.size == 1) {
+            val (name, count) = groups.entries.first()
+            val short = name.substringBefore("·").replace("카카오T 바이크", "카카오")
+            return "$place $short ${count}대"
+        }
+        val shortName = selectedOperator.name.substringBefore("·")
+            .replace("카카오T 바이크", "카카오")
+        return "$place $shortName ${deviceCount()}대"
+    }
+
+    fun openGimpoReportRoom(record: Boolean = true) {
+        if (record) recordHistory("김포시 신고방")
+        // 오픈채팅방이라 공유로는 못 보낸다. 문구를 복사하고 방을 바로 연다.
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText("김포시 신고방 문구", gimpoReportText())
+        )
+        Toast.makeText(
+            context,
+            "문구 복사됨 · 방에서 사진 첨부 후 붙여넣어 주세요: ${gimpoReportText()}",
+            Toast.LENGTH_LONG
+        ).show()
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GIMPO_REPORT_ROOM_URL)))
+        }.onFailure {
+            Toast.makeText(context, "김포시 신고방을 열 수 없습니다", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun sendReportEmailDirect(record: Boolean = true) {
         if (effectiveGroups().size > 1) {
             val original = selectedOperator
@@ -811,57 +863,6 @@ private fun ProofMarkScreen() {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }.onFailure {
             Toast.makeText(context, "신고 페이지를 열 수 없습니다", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    // 김포시 신고방 형식: 사진 첨부 + "주소 업체명(대수)" 예) ○○동 ○○아파트, 빔2
-    // 대수는 입력한 기기번호 개수와 같다. 하나면 1대, 두 개면 2대.
-    fun effectiveGroups(): Map<String, Int> {
-        val manual = manualCounts.filterValues { it > 0 }
-        if (manual.isNotEmpty()) return manual
-        return groupCodes.mapValues { it.value.size }
-    }
-
-    fun gimpoReportText(): String {
-        // 장소는 입력이 아니라 현재 위치(GPS 주소)에서 자동으로 가져온다.
-        val place = address
-            .removePrefix("대한민국 ")
-            .removePrefix("경기도 ")
-            .ifBlank { placeName }
-        val groups = effectiveGroups()
-        if (groups.size > 1) {
-            val parts = groups.entries.joinToString(", ") { (name, count) ->
-                val short = name.substringBefore("·").replace("카카오T 바이크", "카카오")
-                "$short${count}대"
-            }
-            return "$place $parts"
-        }
-        if (groups.size == 1) {
-            val (name, count) = groups.entries.first()
-            val short = name.substringBefore("·").replace("카카오T 바이크", "카카오")
-            return "$place $short ${count}대"
-        }
-        val shortName = selectedOperator.name.substringBefore("·")
-            .replace("카카오T 바이크", "카카오")
-        return "$place $shortName ${deviceCount()}대"
-    }
-
-    fun openGimpoReportRoom(record: Boolean = true) {
-        if (record) recordHistory("김포시 신고방")
-        // 오픈채팅방이라 공유로는 못 보낸다. 문구를 복사하고 방을 바로 연다.
-        val clipboard = context.getSystemService(ClipboardManager::class.java)
-        clipboard.setPrimaryClip(
-            ClipData.newPlainText("김포시 신고방 문구", gimpoReportText())
-        )
-        Toast.makeText(
-            context,
-            "문구 복사됨 · 방에서 사진 첨부 후 붙여넣어 주세요: ${gimpoReportText()}",
-            Toast.LENGTH_LONG
-        ).show()
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GIMPO_REPORT_ROOM_URL)))
-        }.onFailure {
-            Toast.makeText(context, "김포시 신고방을 열 수 없습니다", Toast.LENGTH_SHORT).show()
         }
     }
 

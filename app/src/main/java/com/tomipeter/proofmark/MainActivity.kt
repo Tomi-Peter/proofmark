@@ -1291,6 +1291,12 @@ private fun ProofMarkScreen() {
         ) {
             Text("피클에게 전화 맡기기 (자동 전달)")
         }
+        if (history.isEmpty()) {
+            TextButton(
+                onClick = { importHistory() },
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) { Text("복사한 이력 가져오기") }
+        }
         if (history.isNotEmpty()) {
             Text(
                 "신고 이력 ${history.size}건 · 이 장소 ${selectedOperator.name} ${repeatCount()}회",

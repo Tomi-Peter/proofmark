@@ -706,16 +706,17 @@ private fun ProofMarkScreen() {
                 val short = name.substringBefore("·").replace("카카오T 바이크", "카카오")
                 "$short${count}대"
             }
-            return "$place $parts"
+            return "위치 : $place\n업체 : $parts"
         }
         if (groups.size == 1) {
             val (name, count) = groups.entries.first()
             val short = name.substringBefore("·").replace("카카오T 바이크", "카카오")
-            return "$place $short ${count}대"
+            return "위치 : $place\n업체 : $short${count}대"
         }
         val shortName = selectedOperator.name.substringBefore("·")
             .replace("카카오T 바이크", "카카오")
-        return "$place $shortName ${deviceCount()}대"
+        return "위치 : $place
+업체 : $shortName${deviceCount()}대"
     }
 
     fun openGimpoReportRoom(record: Boolean = true) {

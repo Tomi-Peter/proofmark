@@ -613,7 +613,8 @@ private fun ProofMarkScreen() {
 
     fun recordHistory(channel: String) {
         val whenText = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.KOREAN).format(Date())
-        val entry = "$whenText|$address|${selectedOperator.name}|${deviceNumber.ifBlank { "미확인" }}|$channel"
+        val coords = location?.let { "${it.latitude},${it.longitude}" } ?: ""
+        val entry = "$whenText|$address|${selectedOperator.name}|${deviceNumber.ifBlank { "미확인" }}|$channel|$coords"
         history = (listOf(entry) + history).take(200)
         prefs.edit().putString("history", history.joinToString("\n")).apply()
     }
@@ -897,6 +898,24 @@ private fun ProofMarkScreen() {
         history = (entries + history).distinct().take(200)
         prefs.edit().putString("history", history.joinToString("\n")).apply()
         Toast.makeText(context, "이력 ${entries.size}건 가져왔습니다", Toast.LENGTH_LONG).show()
+    }
+
+    fun openHistoryMap(entry: String? = null) {
+        val target = if (entry != null) {
+            val parts = entry.split("|")
+            val coords = parts.getOrNull(5).orEmpty()
+            if (coords.isNotBlank()) coords else parts.getOrNull(1).orEmpty()
+        } else {
+            location?.let { "${it.latitude},${it.longitude}" } ?: address
+        }
+        if (target.isBlank()) return
+        val url = "https://www.google.com/maps/search/?api=1&query=" +
+            java.net.URLEncoder.encode(target, "UTF-8")
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            Toast.makeText(context, "지도를 열 수 없습니다", Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun oneTouchReport() {
@@ -1309,13 +1328,16 @@ private fun ProofMarkScreen() {
             ) {
                 TextButton(onClick = { exportHistory() }) { Text("이력 백업 내보내기") }
                 TextButton(onClick = { importHistory() }) { Text("복사한 이력 가져오기") }
+                TextButton(onClick = { openHistoryMap() }) { Text("신고 장소 지도") }
             }
             history.take(5).forEach { entry ->
                 val parts = entry.split("|")
                 if (parts.size >= 5) {
                     Text(
-                        "${parts[0]} · ${parts[2]} ${parts[3]} · ${parts[4]}",
+                        "${parts[0]} · ${parts[2]} ${parts[3]} · ${parts[4]} · 지도",
                         modifier = Modifier.padding(horizontal = 16.dp)
+                            .clickable { openHistoryMap(entry) },
+                        color = Color(0xFF2563EB)
                     )
                 }
             }

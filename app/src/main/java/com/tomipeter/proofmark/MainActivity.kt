@@ -552,7 +552,7 @@ private fun ProofMarkScreen() {
         }
     }
 
-    fun sendReportEmailDirect() {
+    fun sendReportEmailDirect(record: Boolean = true) {
         val email = selectedOperator.email
         if (email == null) {
             Toast.makeText(context, "${selectedOperator.name}은(는) 이메일 신고 채널이 없습니다", Toast.LENGTH_LONG).show()
@@ -571,7 +571,7 @@ private fun ProofMarkScreen() {
         val photos = capturedPhotos
         val from = senderEmail.trim()
         val password = senderAppPassword.replace(" ", "")
-        recordHistory("이메일")
+        if (record) recordHistory("이메일")
         Toast.makeText(context, "신고 메일 발송 중...", Toast.LENGTH_SHORT).show()
         Thread {
             val result = runCatching {
@@ -622,6 +622,16 @@ private fun ProofMarkScreen() {
                 }
             }
         }.start()
+    }
+
+    fun oneTouchReport() {
+        if (capturedPhotos.isEmpty()) {
+            Toast.makeText(context, "먼저 사진을 촬영해 주세요", Toast.LENGTH_SHORT).show()
+            return
+        }
+        recordHistory("원터치")
+        sendReportEmailDirect(record = false)
+        openGimpoReportRoom(record = false)
     }
 
     fun callOperator() {
@@ -675,8 +685,8 @@ private fun ProofMarkScreen() {
         return "$place $shortName ${deviceCount()}대"
     }
 
-    fun openGimpoReportRoom() {
-        recordHistory("김포시 신고방")
+    fun openGimpoReportRoom(record: Boolean = true) {
+        if (record) recordHistory("김포시 신고방")
         // 오픈채팅방이라 공유로는 못 보낸다. 문구를 복사하고 방을 바로 연다.
         val clipboard = context.getSystemService(ClipboardManager::class.java)
         clipboard.setPrimaryClip(
@@ -972,6 +982,12 @@ private fun ProofMarkScreen() {
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
+        }
+        Button(
+            onClick = { oneTouchReport() },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+        ) {
+            Text("원터치 전체 신고 (메일 발송 + 신고방 열기)")
         }
         Button(
             onClick = { openGimpoReportRoom() },

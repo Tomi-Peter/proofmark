@@ -863,6 +863,42 @@ private fun ProofMarkScreen() {
         }
     }
 
+    fun exportHistory() {
+        if (history.isEmpty()) {
+            Toast.makeText(context, "내보낼 이력이 없습니다", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val text = history.joinToString("\n")
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(ClipData.newPlainText("ProofMark 이력 백업", text))
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "ProofMark 신고 이력 백업")
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, "이력 백업 보내기"))
+        }
+        Toast.makeText(context, "이력 ${history.size}건 복사·공유 준비됨", Toast.LENGTH_LONG).show()
+    }
+
+    fun importHistory() {
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+        val entries = text.lines().map { it.trim() }.filter { it.split("|").size >= 5 }
+        if (entries.isEmpty()) {
+            Toast.makeText(
+                context,
+                "복사한 이력이 없습니다. 백업 문구를 먼저 복사해 주세요",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        history = (entries + history).distinct().take(200)
+        prefs.edit().putString("history", history.joinToString("\n")).apply()
+        Toast.makeText(context, "이력 ${entries.size}건 가져왔습니다", Toast.LENGTH_LONG).show()
+    }
+
     fun oneTouchReport() {
         if (capturedPhotos.isEmpty()) {
             Toast.makeText(context, "먼저 사진을 촬영해 주세요", Toast.LENGTH_SHORT).show()
@@ -1261,6 +1297,13 @@ private fun ProofMarkScreen() {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 fontWeight = FontWeight.Bold
             )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextButton(onClick = { exportHistory() }) { Text("이력 백업 내보내기") }
+                TextButton(onClick = { importHistory() }) { Text("복사한 이력 가져오기") }
+            }
             history.take(5).forEach { entry ->
                 val parts = entry.split("|")
                 if (parts.size >= 5) {

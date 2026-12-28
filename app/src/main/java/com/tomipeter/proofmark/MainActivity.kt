@@ -1186,6 +1186,28 @@ private fun ProofMarkScreen() {
         }
 
         if (selectedMode == "신고") {
+            if (capturedPhotos.isNotEmpty()) {
+                AndroidView(
+                    factory = { ctx ->
+                        android.widget.ImageView(ctx).apply {
+                            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                        }
+                    },
+                    update = { view -> view.setImageURI(capturedPhotos.last()) },
+                    modifier = Modifier.fillMaxWidth().height(180.dp).padding(horizontal = 16.dp)
+                )
+                Text(
+                    "신고 사진 ${capturedPhotos.size}장",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    fontWeight = FontWeight.Bold
+                )
+            } else {
+                Text(
+                    "촬영한 사진이 없습니다. 촬영 탭에서 먼저 찍어 주세요.",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = Color.Gray
+                )
+            }
         // 운영사 파악: 색상 힌트로 고르고, 자동 인식(로고/OCR)은 2차에서 붙인다.
         Row(
             modifier = Modifier.fillMaxWidth()

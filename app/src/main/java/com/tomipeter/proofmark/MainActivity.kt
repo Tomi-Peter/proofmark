@@ -287,6 +287,9 @@ private fun ProofMarkScreen() {
                         val stamped = createStampedCopy(saved)
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                             capturedPhotos = capturedPhotos + (stamped ?: saved)
+                            // 대수는 사진에 찍힌 대수 기준. 촬영 장수로 먼저 맞추고
+                            // 한 장에 여러 대면 +/- 로 조정한다.
+                            deviceCount = capturedPhotos.size
                             Toast.makeText(
                                 context,
                                 "저장 완료 · 신고 사진 ${capturedPhotos.size}장",
@@ -674,7 +677,7 @@ private fun ProofMarkScreen() {
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = { if (deviceCount > 1) deviceCount-- }) { Text("-") }
-            Text("${deviceCount}대", fontWeight = FontWeight.Bold)
+            Text("사진 속 ${deviceCount}대", fontWeight = FontWeight.Bold)
             TextButton(onClick = { deviceCount++ }) { Text("+") }
         }
 

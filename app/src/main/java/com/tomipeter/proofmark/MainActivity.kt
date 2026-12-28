@@ -818,6 +818,51 @@ private fun ProofMarkScreen() {
         }.start()
     }
 
+    // 같은 동네에서 반복되면 민원(안전신문고)으로 올린다.
+    fun nearbyRepeatCount(): Int {
+        val prefix = address.split(" ").take(3).joinToString(" ")
+        if (prefix.isBlank()) return 0
+        return history.count {
+            val parts = it.split("|")
+            parts.size >= 2 && parts[1].startsWith(prefix)
+        }
+    }
+
+    fun openCivilComplaint() {
+        val count = nearbyRepeatCount()
+        val groups = effectiveGroups()
+        val groupText = if (groups.isNotEmpty()) {
+            groups.entries.joinToString(", ") { (name, n) ->
+                "${name.substringBefore("·")}${n}대"
+            }
+        } else {
+            "${selectedOperator.name} ${deviceCount()}대"
+        }
+        val text = """
+            [반복 불법주차 민원]
+            위치: $address
+            업체·대수: $groupText
+            기기번호: ${deviceNumber.ifBlank { "미확인" }}
+            이 일대는 이전에도 ${count}회 신고한 반복 발생 지점입니다. 이번이 ${count + 1}번째입니다.
+            보행로 무단 방치가 반복되고 있어 즉시 수거, 반납 금지 구역(지오펜싱) 지정,
+            업체 지도·감독과 재발 방지 대책 마련을 요청합니다.
+            형식적 답변이 아닌 실제 처리 결과와 방지 계획을 회신해 주세요.
+        """.trimIndent()
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(ClipData.newPlainText("반복신고 민원", text))
+        recordHistory("민원 안전신문고")
+        Toast.makeText(
+            context,
+            "민원 문구 복사됨 · 안전신문고에서 사진 첨부 후 붙여넣어 주세요",
+            Toast.LENGTH_LONG
+        ).show()
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.safetyreport.go.kr"))
+            )
+        }
+    }
+
     fun oneTouchReport() {
         if (capturedPhotos.isEmpty()) {
             Toast.makeText(context, "먼저 사진을 촬영해 주세요", Toast.LENGTH_SHORT).show()
@@ -1197,6 +1242,12 @@ private fun ProofMarkScreen() {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         ) {
             Text("김포시 오픈채팅 신고방 열기 (문구 자동 복사)")
+        }
+        Button(
+            onClick = { openCivilComplaint() },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+        ) {
+            Text("반복신고 민원 · 안전신문고 (문구 자동 복사)")
         }
         Button(
             onClick = { openPickleCall() },

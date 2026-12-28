@@ -69,6 +69,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -168,6 +169,7 @@ private fun ProofMarkScreen() {
     var flashOn by remember { mutableStateOf(false) }
     var gridOn by remember { mutableStateOf(false) }
     var selectedMode by remember { mutableStateOf("촬영") }
+    var showMailSettings by remember { mutableStateOf(false) }
     var selectedOperator by remember { mutableStateOf(OPERATORS.first()) }
     var deviceNumber by remember { mutableStateOf("") }
     // 장소명은 기기에만 저장된다. 공개 저장소 코드에는 넣지 않는다.
@@ -1291,17 +1293,21 @@ private fun ProofMarkScreen() {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(onClick = { sendReportEmailDirect() }, modifier = Modifier.weight(1f)) {
+            Button(onClick = { sendReportEmailDirect() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEEEEEE), contentColor = Color.Black)) {
                 Text("이메일 바로 보내기")
             }
-            Button(onClick = { callOperator() }, modifier = Modifier.weight(1f)) {
+            Button(onClick = { callOperator() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEEEEEE), contentColor = Color.Black)) {
                 Text("전화 신고")
             }
-            Button(onClick = { openReportPage() }, modifier = Modifier.weight(1f)) {
+            Button(onClick = { openReportPage() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEEEEEE), contentColor = Color.Black)) {
                 Text("웹·카톡 신고")
             }
         }
-        Row(
+        TextButton(
+            onClick = { showMailSettings = !showMailSettings },
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) { Text(if (showMailSettings) "메일 설정 닫기" else "메일 설정 (처음 한 번)") }
+        if (showMailSettings) Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1328,27 +1334,40 @@ private fun ProofMarkScreen() {
         }
         Button(
             onClick = { oneTouchReport() },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B00))
         ) {
             Text("원터치 전체 신고")
         }
-        Button(
-            onClick = { openGimpoReportRoom() },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("김포시 신고방 열기")
+            Button(
+                onClick = { openGimpoReportRoom() },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEEEEEE), contentColor = Color.Black)
+            ) { Text("김포시 신고방") }
+            Button(
+                onClick = { openCivilComplaint() },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEEEEEE), contentColor = Color.Black)
+            ) { Text("반복신고 민원") }
         }
-        Button(
-            onClick = { openCivilComplaint() },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("반복신고 민원 · 안전신문고")
-        }
-        Button(
-            onClick = { openPickleCall() },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-        ) {
-            Text("피클 전화 맡기기")
+            Button(
+                onClick = { openPickleCall() },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEEEEEE), contentColor = Color.Black)
+            ) { Text("피클 전화 맡기기") }
+            Button(
+                onClick = { copyReportText() },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEEEEEE), contentColor = Color.Black)
+            ) { Text("문구 복사") }
         }
         if (history.isEmpty()) {
             TextButton(

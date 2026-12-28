@@ -629,8 +629,8 @@ private fun ProofMarkScreen() {
             Toast.makeText(context, "먼저 사진을 촬영해 주세요", Toast.LENGTH_SHORT).show()
             return
         }
-        recordHistory("원터치")
         sendReportEmailDirect(record = false)
+        recordHistory("원터치")
         openGimpoReportRoom(record = false)
     }
 

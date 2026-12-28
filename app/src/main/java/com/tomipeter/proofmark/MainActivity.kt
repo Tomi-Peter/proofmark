@@ -150,6 +150,8 @@ private fun ProofMarkScreen() {
     var selectedMode by remember { mutableStateOf("촬영") }
     var selectedOperator by remember { mutableStateOf(OPERATORS.first()) }
     var deviceNumber by remember { mutableStateOf("") }
+    var placeName by remember { mutableStateOf("") }
+    var deviceCount by remember { mutableStateOf(1) }
     var capturedPhotos by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var stampScale by remember { mutableStateOf(1f) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -453,8 +455,22 @@ private fun ProofMarkScreen() {
         }
     }
 
+    // 김포시 신고방 형식: 사진 첨부 + "주소 업체명(대수)" 예) 마산동 자이더빌리지, 빔2
+    fun gimpoReportText(): String {
+        val place = placeName.ifBlank { address }
+        val shortName = selectedOperator.name.substringBefore("·")
+            .replace("카카오T 바이크", "카카오")
+        return "$place, $shortName$deviceCount"
+    }
+
     fun openGimpoReportRoom() {
-        copyReportText()
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText("김포시 신고방 문구", gimpoReportText())
+        )
+        Toast.makeText(
+            context, "신고방 형식 복사: ${gimpoReportText()}", Toast.LENGTH_SHORT
+        ).show()
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GIMPO_REPORT_ROOM_URL)))
         }.onFailure {
@@ -643,6 +659,23 @@ private fun ProofMarkScreen() {
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = placeName,
+                onValueChange = { placeName = it },
+                label = { Text("장소명 (예: 마산동 자이더빌리지)") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = { if (deviceCount > 1) deviceCount-- }) { Text("-") }
+            Text("${deviceCount}대", fontWeight = FontWeight.Bold)
+            TextButton(onClick = { deviceCount++ }) { Text("+") }
         }
 
         Row(

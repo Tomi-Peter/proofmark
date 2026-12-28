@@ -715,8 +715,7 @@ private fun ProofMarkScreen() {
         }
         val shortName = selectedOperator.name.substringBefore("·")
             .replace("카카오T 바이크", "카카오")
-        return "위치 : $place
-업체 : $shortName${deviceCount()}대"
+        return "위치 : $place\n업체 : $shortName${deviceCount()}대"
     }
 
     fun openGimpoReportRoom(record: Boolean = true) {

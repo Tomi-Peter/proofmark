@@ -643,7 +643,11 @@ private fun ProofMarkScreen() {
     // 김포시 신고방 형식: 사진 첨부 + "주소 업체명(대수)" 예) ○○동 ○○아파트, 빔2
     // 대수는 입력한 기기번호 개수와 같다. 하나면 1대, 두 개면 2대.
     fun gimpoReportText(): String {
-        val place = placeName.ifBlank { address }
+        // 장소는 입력이 아니라 현재 위치(GPS 주소)에서 자동으로 가져온다.
+        val place = address
+            .removePrefix("대한민국 ")
+            .removePrefix("경기도 ")
+            .ifBlank { placeName }
         val shortName = selectedOperator.name.substringBefore("·")
             .replace("카카오T 바이크", "카카오")
         return "$place $shortName ${deviceCount()}대"
@@ -899,7 +903,7 @@ private fun ProofMarkScreen() {
                     placeName = it
                     prefs.edit().putString("placeName", it).apply()
                 },
-                label = { Text("장소명 (한 번 입력하면 기기에 저장)") },
+                label = { Text("장소명 (비워 두면 GPS 주소 자동)") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )

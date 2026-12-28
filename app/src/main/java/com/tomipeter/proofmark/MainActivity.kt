@@ -97,13 +97,14 @@ data class Operator(
 
 // 신고 채널은 2026-12-29 확인 기준. 이메일이 없는 운영사는 전화/앱 신고만 제공한다.
 private val OPERATORS = listOf(
-    Operator("빔", "보라색", "support-kr@ridebeam.com", "1877-5025",
+    // 빔과 뉴론은 2025년 합병해 같은 회사다. 브랜드는 따로 유지되므로
+    // 신고 메일은 빔 한국팀과 뉴론 본사에 함께 보낸다.
+    Operator("빔·뉴론", "보라색", "support-kr@ridebeam.com,info@neuron.sg", "1877-5025",
         "https://beammobility.zendesk.com/hc/ko-kr/requests/new"),
     Operator("지쿠", "연두색", "help@gbike.io", "1833-5748",
         "https://link.gbike.io/reportparking"),
     Operator("카카오T 바이크", "노란색", null, "1599-9400",
         "https://service.kakaomobility.com/cs/"),
-    Operator("뉴론", "주황색", "info@neuron.sg", null, null),
     Operator("스윙", "흰색", "hello@theswing.co.kr", "1688-4356",
         "https://pf.kakao.com/_FBxlxmj"),
     Operator("디어", "노란색", "hello@theswing.co.kr", "1577-2956",
@@ -317,7 +318,7 @@ private fun ProofMarkScreen() {
         }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/jpeg"
-            putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
+            putExtra(Intent.EXTRA_EMAIL, email.split(",").map { it.trim() }.toTypedArray())
             putExtra(Intent.EXTRA_SUBJECT, reportSubject())
             putExtra(Intent.EXTRA_TEXT, reportBody())
             putExtra(Intent.EXTRA_STREAM, photo)

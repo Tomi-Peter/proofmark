@@ -388,7 +388,7 @@ private fun ProofMarkScreen() {
                             // 사진 속 기기 코드(QR·바코드)를 읽어 기기번호와 대수를 채운다.
                             // 한 대 이상이면 코드가 여러 개 찍히므로 코드 개수 = 대수.
                             runCatching {
-                                val image = InputImage.fromFilePath(context, saved)
+                                val image = InputImage.fromFilePath(context, stamped ?: saved)
                                 BarcodeScanning.getClient().process(image)
                                     .addOnSuccessListener { barcodes ->
                                         val codes = barcodes
@@ -431,7 +431,7 @@ private fun ProofMarkScreen() {
                             }
                             // QR로 구분이 안 될 때를 대비해 사진 속 로고 글자로도 업체를 찾는다.
                             runCatching {
-                                val image = InputImage.fromFilePath(context, saved)
+                                val image = InputImage.fromFilePath(context, stamped ?: saved)
                                 TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                                     .process(image)
                                     .addOnSuccessListener { result ->

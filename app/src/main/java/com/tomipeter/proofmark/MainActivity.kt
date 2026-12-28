@@ -127,6 +127,9 @@ private val OPERATORS = listOf(
     Operator("기타", "직접 확인", null, null, null)
 )
 
+// 김포시 공유킥보드·공유자전거 방치 신고 오픈채팅방 (시와 운영업체가 함께 들어와 있음)
+private const val GIMPO_REPORT_ROOM_URL = "https://open.kakao.com/o/gKiEfeyg"
+
 private fun hasPermission(context: android.content.Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
@@ -450,6 +453,15 @@ private fun ProofMarkScreen() {
         }
     }
 
+    fun openGimpoReportRoom() {
+        copyReportText()
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GIMPO_REPORT_ROOM_URL)))
+        }.onFailure {
+            Toast.makeText(context, "김포시 신고방을 열 수 없습니다", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     val now = Date(nowMillis)
     val timeText = SimpleDateFormat("HH:mm", Locale.KOREAN).format(now)
     val dateText = SimpleDateFormat("dd/MM/yyyy", Locale.KOREAN).format(now)
@@ -646,6 +658,12 @@ private fun ProofMarkScreen() {
             Button(onClick = { openReportPage() }, modifier = Modifier.weight(1f)) {
                 Text("웹·카톡 신고")
             }
+        }
+        Button(
+            onClick = { openGimpoReportRoom() },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        ) {
+            Text("김포시 공유 신고방 열기 (문구 자동 복사)")
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

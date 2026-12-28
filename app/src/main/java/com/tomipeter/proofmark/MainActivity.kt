@@ -1,0 +1,621 @@
+package com.tomipeter.proofmark
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Bundle
+import android.provider.MediaStore
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    ProofMarkScreen()
+                }
+            }
+        }
+    }
+}
+
+data class Operator(
+    val name: String,
+    val colorHint: String,
+    val email: String?,
+    val phone: String?,
+    val reportUrl: String?
+)
+
+// 신고 채널은 2026-12-29 확인 기준. 이메일이 없는 운영사는 전화/앱 신고만 제공한다.
+private val OPERATORS = listOf(
+    Operator("빔", "보라색", "support-kr@ridebeam.com", "1877-5025",
+        "https://beammobility.zendesk.com/hc/ko-kr/requests/new"),
+    Operator("지쿠", "연두색", "help@gbike.io", "1833-5748",
+        "https://link.gbike.io/reportparking"),
+    Operator("카카오T 바이크", "노란색", null, "1599-9400",
+        "https://service.kakaomobility.com/cs/"),
+    Operator("뉴론", "주황색", "info@neuron.sg", null, null),
+    Operator("스윙", "흰색", "hello@theswing.co.kr", "1688-4356",
+        "https://pf.kakao.com/_FBxlxmj"),
+    Operator("디어", "노란색", "hello@theswing.co.kr", "1577-2956",
+        "https://pf.kakao.com/_HQxemj"),
+    Operator("씽씽", "노란색", null, "1670-3737", null),
+    Operator("일레클", "전기자전거", null, "1800-1192",
+        "https://elecle.typeform.com/to/zTEgWPAT"),
+    Operator("기타", "직접 확인", null, null, null)
+)
+
+private fun hasPermission(context: android.content.Context, permission: String): Boolean =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+@Composable
+private fun ProofMarkScreen() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var hasCameraPermission by remember {
+        mutableStateOf(hasPermission(context, Manifest.permission.CAMERA))
+    }
+    var hasLocationPermission by remember {
+        mutableStateOf(hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION))
+    }
+    var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
+    var flashOn by remember { mutableStateOf(false) }
+    var gridOn by remember { mutableStateOf(false) }
+    var selectedMode by remember { mutableStateOf("촬영") }
+    var selectedOperator by remember { mutableStateOf(OPERATORS.first()) }
+    var deviceNumber by remember { mutableStateOf("") }
+    var lastPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var stampScale by remember { mutableStateOf(1f) }
+    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    var location by remember { mutableStateOf<Location?>(null) }
+    var address by remember { mutableStateOf("위치 확인 중") }
+    var previewView by remember { mutableStateOf<PreviewView?>(null) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    val imageCapture = remember {
+        ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .build()
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        hasCameraPermission = hasPermission(context, Manifest.permission.CAMERA)
+        hasLocationPermission =
+            hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ||
+                hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasCameraPermission || !hasLocationPermission) {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.CAMERA,
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMillis = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+
+    LaunchedEffect(flashOn) {
+        imageCapture.flashMode =
+            if (flashOn) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
+    }
+
+    // 위치: GPS/네트워크 중 먼저 오는 값을 쓰고, 주소 변환 실패 시 좌표를 표시한다.
+    DisposableEffect(hasLocationPermission) {
+        if (!hasLocationPermission) return@DisposableEffect onDispose { }
+        val manager = context.getSystemService(LocationManager::class.java)
+        val listener = LocationListener { loc -> location = loc }
+        @SuppressLint("MissingPermission")
+        fun start() {
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .filter { manager.isProviderEnabled(it) }
+                .forEach { provider ->
+                    manager.getLastKnownLocation(provider)?.let { location = it }
+                    manager.requestLocationUpdates(provider, 5_000L, 5f, listener)
+                }
+        }
+        start()
+        onDispose { manager.removeUpdates(listener) }
+    }
+
+    LaunchedEffect(location) {
+        val loc = location ?: return@LaunchedEffect
+        address = withContext(Dispatchers.IO) {
+            runCatching {
+                @Suppress("DEPRECATION")
+                Geocoder(context, Locale.KOREAN)
+                    .getFromLocation(loc.latitude, loc.longitude, 1)
+                    ?.firstOrNull()
+                    ?.getAddressLine(0)
+            }.getOrNull() ?: "%.5f, %.5f".format(loc.latitude, loc.longitude)
+        }
+    }
+
+    // 카메라 바인딩: 렌즈 전환 시 다시 묶는다.
+    LaunchedEffect(previewView, lensFacing, hasCameraPermission) {
+        val view = previewView ?: return@LaunchedEffect
+        if (!hasCameraPermission) return@LaunchedEffect
+        val providerFuture = ProcessCameraProvider.getInstance(context)
+        providerFuture.addListener({
+            val provider = providerFuture.get()
+            val preview = Preview.Builder().build().also {
+                it.surfaceProvider = view.surfaceProvider
+            }
+            val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+            runCatching {
+                provider.unbindAll()
+                camera = provider.bindToLifecycle(
+                    lifecycleOwner, selector, preview, imageCapture
+                )
+            }.onFailure {
+                Toast.makeText(context, "카메라를 열 수 없습니다", Toast.LENGTH_SHORT).show()
+            }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    fun setZoom(ratio: Float) {
+        val cam = camera ?: return
+        val state = cam.cameraInfo.zoomState.value ?: return
+        cam.cameraControl.setZoomRatio(
+            ratio.coerceIn(state.minZoomRatio, state.maxZoomRatio)
+        )
+    }
+
+    fun capture() {
+        val name = "ProofMark_" +
+            SimpleDateFormat("yyyyMMdd_HHmmss", Locale.KOREAN).format(Date()) + ".jpg"
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/ProofMark")
+        }
+        val options = ImageCapture.OutputFileOptions.Builder(
+            context.contentResolver,
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            values
+        ).build()
+        imageCapture.takePicture(
+            options,
+            ContextCompat.getMainExecutor(context),
+            object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    lastPhotoUri = output.savedUri
+                    Toast.makeText(
+                        context, "원본 저장 완료: Pictures/ProofMark", Toast.LENGTH_SHORT
+                    ).show()
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    Toast.makeText(
+                        context, "촬영 실패: ${exception.message}", Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        )
+    }
+
+    fun reportSubject(): String {
+        val device = deviceNumber.ifBlank { "기기번호 미확인" }
+        return "[불법주차 신고] $address ${selectedOperator.name} $device 무단 방치"
+    }
+
+    fun reportBody(): String {
+        val device = deviceNumber.ifBlank { "미확인" }
+        val whenText = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.KOREAN).format(Date())
+        return """
+            안녕하세요.
+
+            아래 위치 보행로에 ${selectedOperator.name} 기기가 무단 방치되어 있어 신고합니다.
+
+            - 위치: $address
+            - 기기번호: $device
+            - 촬영 시각: $whenText
+            - 첨부: 시간·위치가 표시된 현장 사진
+
+            다음 조치를 요청합니다.
+            1. 해당 기기의 즉시 수거와 수거 완료 시각 회신
+            2. 해당 보행로 일대 반납 금지 구역(지오펜싱) 설정 등 재발 방지 대책
+            3. 형식적인 자동 회신이 아닌, 실제 처리 결과와 방지 계획 회신
+
+            감사합니다.
+        """.trimIndent()
+    }
+
+    fun sendReportEmail() {
+        val email = selectedOperator.email
+        if (email == null) {
+            Toast.makeText(
+                context, "${selectedOperator.name}은(는) 이메일 신고 채널이 없습니다. 전화/웹 신고를 이용해 주세요",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        val photo = lastPhotoUri
+        if (photo == null) {
+            Toast.makeText(context, "먼저 사진을 촬영해 주세요", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/jpeg"
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
+            putExtra(Intent.EXTRA_SUBJECT, reportSubject())
+            putExtra(Intent.EXTRA_TEXT, reportBody())
+            putExtra(Intent.EXTRA_STREAM, photo)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, "신고 이메일 보내기"))
+        }.onFailure {
+            Toast.makeText(context, "이메일 앱을 열 수 없습니다", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun callOperator() {
+        val phone = selectedOperator.phone
+        if (phone == null) {
+            Toast.makeText(
+                context, "${selectedOperator.name}은(는) 전화 신고 번호가 없습니다",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+        }.onFailure {
+            Toast.makeText(context, "전화 앱을 열 수 없습니다", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openReportPage() {
+        val url = selectedOperator.reportUrl
+        if (url == null) {
+            Toast.makeText(
+                context, "${selectedOperator.name}은(는) 웹 신고 페이지가 없습니다",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            Toast.makeText(context, "신고 페이지를 열 수 없습니다", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val now = Date(nowMillis)
+    val timeText = SimpleDateFormat("HH:mm", Locale.KOREAN).format(now)
+    val dateText = SimpleDateFormat("dd/MM/yyyy", Locale.KOREAN).format(now)
+    val weekdayText = SimpleDateFormat("EEEE", Locale.KOREAN).format(now)
+
+    Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
+        // 상단 바
+        Row(
+            modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("메뉴", fontSize = 15.sp)
+            TextButton(onClick = { flashOn = !flashOn }) {
+                Text(if (flashOn) "플래시 켬" else "플래시 끔")
+            }
+            Box(
+                modifier = Modifier
+                    .border(1.dp, Color.DarkGray, RoundedCornerShape(50))
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
+            ) {
+                Text("사진 검증", fontWeight = FontWeight.Bold)
+            }
+            TextButton(onClick = {
+                lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+                    CameraSelector.LENS_FACING_FRONT
+                } else {
+                    CameraSelector.LENS_FACING_BACK
+                }
+            }) {
+                Text("전환")
+            }
+        }
+
+        // 카메라 프리뷰 + 스탬프
+        Box(
+            modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black)
+        ) {
+            if (hasCameraPermission) {
+                AndroidView(
+                    factory = { ctx ->
+                        PreviewView(ctx).also { previewView = it }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("카메라 권한이 필요합니다", color = Color.White)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = {
+                        permissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.CAMERA,
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    }) {
+                        Text("권한 허용")
+                    }
+                }
+            }
+
+            if (gridOn) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val thirdX = size.width / 3f
+                    val thirdY = size.height / 3f
+                    listOf(thirdX, thirdX * 2).forEach { x ->
+                        drawLine(Color.White.copy(alpha = 0.5f), Offset(x, 0f), Offset(x, size.height))
+                    }
+                    listOf(thirdY, thirdY * 2).forEach { y ->
+                        drawLine(Color.White.copy(alpha = 0.5f), Offset(0f, y), Offset(size.width, y))
+                    }
+                }
+            }
+
+            // 줌 단계
+            Column(
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                listOf(2f to "2", 1f to "1.0x", 0.6f to ".6").forEach { (ratio, label) ->
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+                            .clickable { setZoom(ratio) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, color = Color.White, fontSize = 13.sp)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+
+            TextButton(
+                onClick = { gridOn = !gridOn },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
+            ) {
+                Text(if (gridOn) "격자 끔" else "격자", color = Color.White)
+            }
+
+            // 시간·주소 스탬프
+            Column(
+                modifier = Modifier.align(Alignment.BottomStart).padding(20.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        timeText,
+                        color = Color.White,
+                        fontSize = (44 * stampScale).sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Box(
+                        Modifier.width(3.dp).height((44 * stampScale).dp)
+                            .background(Color(0xFFF5A623))
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(dateText, color = Color.White, fontSize = (16 * stampScale).sp)
+                        Text(weekdayText, color = Color.White, fontSize = (16 * stampScale).sp)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(address, color = Color.White, fontSize = (16 * stampScale).sp)
+            }
+        }
+
+        if (selectedMode != "촬영") {
+            Text(
+                "$selectedMode 모드는 2차 기능입니다",
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
+                color = Color.Gray,
+                fontSize = 13.sp
+            )
+        }
+
+        // 운영사 파악: 색상 힌트로 고르고, 자동 인식(로고/OCR)은 2차에서 붙인다.
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OPERATORS.forEach { operator ->
+                val selected = operator == selectedOperator
+                Box(
+                    modifier = Modifier
+                        .background(
+                            if (selected) Color.Black else Color(0xFFEEEEEE),
+                            RoundedCornerShape(50)
+                        )
+                        .clickable { selectedOperator = operator }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        "${operator.name} · ${operator.colorHint}",
+                        color = if (selected) Color.White else Color.Black,
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = deviceNumber,
+                onValueChange = { deviceNumber = it.uppercase() },
+                label = { Text("기기번호 (예: CG926)") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(onClick = { sendReportEmail() }, modifier = Modifier.weight(1f)) {
+                Text("이메일 신고")
+            }
+            Button(onClick = { callOperator() }, modifier = Modifier.weight(1f)) {
+                Text("전화 신고")
+            }
+            Button(onClick = { openReportPage() }, modifier = Modifier.weight(1f)) {
+                Text("웹·카톡 신고")
+            }
+        }
+        if (lastPhotoUri == null) {
+            Text(
+                "촬영 후 이메일 신고를 누르면 사진이 자동 첨부됩니다",
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                color = Color.Gray,
+                fontSize = 12.sp
+            )
+        }
+
+        // 셔터 영역
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            TextButton(onClick = {
+                val intent = android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                ).setType("image/*")
+                runCatching { context.startActivity(intent) }
+                    .onFailure {
+                        Toast.makeText(context, "갤러리 앱을 열 수 없습니다", Toast.LENGTH_SHORT).show()
+                    }
+            }) {
+                Text("사진")
+            }
+            Box(
+                modifier = Modifier
+                    .size(76.dp)
+                    .border(5.dp, Color.Black, CircleShape)
+                    .clickable(enabled = hasCameraPermission) { capture() }
+            )
+            TextButton(onClick = {
+                stampScale = when (stampScale) {
+                    1f -> 1.2f
+                    1.2f -> 0.85f
+                    else -> 1f
+                }
+            }) {
+                Text("템플릿")
+            }
+        }
+
+        // 모드 탭
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            listOf("촬영", "신고", "이력").forEach { mode ->
+                Text(
+                    mode,
+                    modifier = Modifier.clickable { selectedMode = mode }.padding(8.dp),
+                    fontWeight = if (mode == selectedMode) FontWeight.Bold else FontWeight.Normal,
+                    color = if (mode == selectedMode) Color.Black else Color.Gray
+                )
+            }
+        }
+    }
+}

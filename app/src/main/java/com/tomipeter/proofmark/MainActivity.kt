@@ -78,6 +78,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -390,6 +392,30 @@ private fun ProofMarkScreen() {
                                                 "기기 코드 ${codes.size}개 인식 · 총 ${deviceCount()}대",
                                                 Toast.LENGTH_SHORT
                                             ).show()
+                                        }
+                                    }
+                            }
+                            // QR로 구분이 안 될 때를 대비해 사진 속 로고 글자로도 업체를 찾는다.
+                            runCatching {
+                                val image = InputImage.fromFilePath(context, saved)
+                                TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                                    .process(image)
+                                    .addOnSuccessListener { result ->
+                                        val text = result.text.uppercase()
+                                        val detected = when {
+                                            "BEAM" in text || "NEURON" in text -> "빔·뉴론"
+                                            "GCOO" in text || "GBIKE" in text -> "지쿠"
+                                            "KAKAO" in text -> "카카오T 바이크"
+                                            "SWING" in text -> "스윙"
+                                            "DEER" in text -> "디어"
+                                            "KICKGOING" in text -> "킥고잉"
+                                            "XINGXING" in text -> "씽씽"
+                                            "ELECL" in text -> "일레클"
+                                            else -> null
+                                        }
+                                        if (detected != null) {
+                                            OPERATORS.firstOrNull { it.name == detected }
+                                                ?.let { selectedOperator = it }
                                         }
                                     }
                             }

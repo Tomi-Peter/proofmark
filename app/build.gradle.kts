@@ -56,4 +56,6 @@ dependencies {
 
     // 사진 속 QR·바코드(기기 코드) 인식: 코드 개수가 곧 대수
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // 사진 속 업체 로고 글자(BEAM, GCOO 등) 인식
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

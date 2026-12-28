@@ -151,7 +151,6 @@ private fun ProofMarkScreen() {
     var selectedOperator by remember { mutableStateOf(OPERATORS.first()) }
     var deviceNumber by remember { mutableStateOf("") }
     var placeName by remember { mutableStateOf("") }
-    var deviceCount by remember { mutableStateOf(1) }
     var capturedPhotos by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var stampScale by remember { mutableStateOf(1f) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -287,9 +286,6 @@ private fun ProofMarkScreen() {
                         val stamped = createStampedCopy(saved)
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                             capturedPhotos = capturedPhotos + (stamped ?: saved)
-                            // 대수는 사진에 찍힌 대수 기준. 촬영 장수로 먼저 맞추고
-                            // 한 장에 여러 대면 +/- 로 조정한다.
-                            deviceCount = capturedPhotos.size
                             Toast.makeText(
                                 context,
                                 "저장 완료 · 신고 사진 ${capturedPhotos.size}장",
@@ -459,11 +455,16 @@ private fun ProofMarkScreen() {
     }
 
     // 김포시 신고방 형식: 사진 첨부 + "주소 업체명(대수)" 예) ○○동 ○○아파트, 빔2
+    // 대수는 입력한 기기번호 개수와 같다. 하나면 1대, 두 개면 2대.
+    fun deviceCount(): Int =
+        deviceNumber.split(",", " ", "/").map { it.trim() }.count { it.isNotEmpty() }
+            .coerceAtLeast(1)
+
     fun gimpoReportText(): String {
         val place = placeName.ifBlank { address }
         val shortName = selectedOperator.name.substringBefore("·")
             .replace("카카오T 바이크", "카카오")
-        return "$place, $shortName$deviceCount"
+        return "$place, $shortName${deviceCount()}"
     }
 
     fun openGimpoReportRoom() {
@@ -658,7 +659,7 @@ private fun ProofMarkScreen() {
             OutlinedTextField(
                 value = deviceNumber,
                 onValueChange = { deviceNumber = it.uppercase() },
-                label = { Text("기기번호 (예: CG926)") },
+                label = { Text("기기번호 (여러 대는 쉼표로, 예: CG926, BL626)") },
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
@@ -676,9 +677,7 @@ private fun ProofMarkScreen() {
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = { if (deviceCount > 1) deviceCount-- }) { Text("-") }
-            Text("사진 속 ${deviceCount}대", fontWeight = FontWeight.Bold)
-            TextButton(onClick = { deviceCount++ }) { Text("+") }
+            Text("기기 ${deviceCount()}대", fontWeight = FontWeight.Bold)
         }
 
         Row(

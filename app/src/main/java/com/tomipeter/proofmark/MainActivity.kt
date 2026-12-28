@@ -361,6 +361,23 @@ private fun ProofMarkScreen() {
                                             .filter { it.isNotEmpty() }
                                             .distinct()
                                         if (codes.isNotEmpty()) {
+                                            // 코드 내용(운영사 링크 등)으로 업체를 구분한다.
+                                            val joined = codes.joinToString(" ").lowercase()
+                                            val detected = when {
+                                                "beam" in joined || "neuron" in joined -> "빔·뉴론"
+                                                "gbike" in joined || "gcoo" in joined -> "지쿠"
+                                                "kakao" in joined -> "카카오T 바이크"
+                                                "swing" in joined -> "스윙"
+                                                "deer" in joined -> "디어"
+                                                "kickgoing" in joined -> "킥고잉"
+                                                "xingxing" in joined -> "씽씽"
+                                                "elecle" in joined || "nine2one" in joined -> "일레클"
+                                                else -> null
+                                            }
+                                            if (detected != null) {
+                                                OPERATORS.firstOrNull { it.name == detected }
+                                                    ?.let { selectedOperator = it }
+                                            }
                                             val existing = deviceNumber
                                                 .split(",", " ", "/")
                                                 .map { it.trim() }

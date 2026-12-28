@@ -1479,6 +1479,9 @@ private fun ProofMarkScreen() {
             }
         }
 
+        if (selectedMode != "촬영" && selectedMode != "지도") {
+            Spacer(Modifier.weight(1f))
+        }
         // 모드 탭
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),

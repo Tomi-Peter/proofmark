@@ -867,8 +867,6 @@ private fun ProofMarkScreen() {
     }
 
     fun exportHistory() {
-        }
-        if (selectedMode == "이력") {
         if (history.isEmpty()) {
             Toast.makeText(context, "내보낼 이력이 없습니다", Toast.LENGTH_SHORT).show()
             return
@@ -1369,12 +1367,36 @@ private fun ProofMarkScreen() {
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEEEEEE), contentColor = Color.Black)
             ) { Text("문구 복사") }
         }
-        if (history.isEmpty()) {
-            TextButton(
-                onClick = { importHistory() },
-                modifier = Modifier.padding(horizontal = 16.dp)
-            ) { Text("복사한 이력 가져오기") }
         }
+        if (selectedMode == "이력") {
+            Text(
+                "신고 이력 ${history.size}건",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+            if (history.isEmpty()) {
+                Text(
+                    "아직 신고 이력이 없습니다. 신고 버튼을 누르면 여기에 기록됩니다.",
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = Color.Gray
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { exportHistory() },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEEEEEE), contentColor = Color.Black)
+                ) { Text("이력 백업 내보내기") }
+                Button(
+                    onClick = { importHistory() },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEEEEEE), contentColor = Color.Black)
+                ) { Text("복사한 이력 가져오기") }
+            }
         if (history.isNotEmpty()) {
             Text(
                 "신고 이력 ${history.size}건 · 이 장소 ${selectedOperator.name} ${repeatCount()}회",
@@ -1385,11 +1407,9 @@ private fun ProofMarkScreen() {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                TextButton(onClick = { exportHistory() }) { Text("이력 백업 내보내기") }
-                TextButton(onClick = { importHistory() }) { Text("복사한 이력 가져오기") }
                 TextButton(onClick = { openHistoryMap() }) { Text("신고 장소 지도") }
             }
-            history.take(5).forEach { entry ->
+            history.take(20).forEach { entry ->
                 val parts = entry.split("|")
                 if (parts.size >= 5) {
                     Text(

@@ -391,6 +391,75 @@ private fun ProofMarkScreen() {
         }.getOrNull()
     }
 
+    // 사진에서 업체 색상 덩어리를 세어 대수를 기본값으로 채운다.
+    // 같은 색 덩어리가 떨어져 있으면 각각 한 대로 센다.
+    fun countOperatorsInPhoto(uri: Uri): Map<String, Int> {
+        return runCatching {
+            val input = context.contentResolver.openInputStream(uri) ?: return emptyMap()
+            val original = BitmapFactory.decodeStream(input)
+            input.close()
+            if (original == null) return emptyMap()
+            val w = 160
+            val h = 160
+            val bmp = Bitmap.createScaledBitmap(original, w, h, true)
+            val scanH = 130
+            val masks = mapOf(
+                "빔·뉴론" to BooleanArray(w * scanH),
+                "지쿠" to BooleanArray(w * scanH),
+                "카카오T 바이크" to BooleanArray(w * scanH),
+                "일레클" to BooleanArray(w * scanH)
+            )
+            val hsv = FloatArray(3)
+            for (y in 0 until scanH) {
+                for (x in 0 until w) {
+                    android.graphics.Color.colorToHSV(bmp.getPixel(x, y), hsv)
+                    if (hsv[1] < 0.35f || hsv[2] < 0.15f) continue
+                    val name = when {
+                        hsv[0] in 250f..320f -> "빔·뉴론"
+                        hsv[0] in 90f..175f -> "지쿠"
+                        hsv[0] in 35f..70f -> "카카오T 바이크"
+                        hsv[0] in 190f..250f -> "일레클"
+                        else -> null
+                    }
+                    if (name != null) masks[name]!![y * w + x] = true
+                }
+            }
+            val result = mutableMapOf<String, Int>()
+            masks.forEach { (name, mask) ->
+                val seen = BooleanArray(w * scanH)
+                var blobs = 0
+                for (i in mask.indices) {
+                    if (!mask[i] || seen[i]) continue
+                    var size = 0
+                    val stack = ArrayDeque<Int>()
+                    stack.addLast(i)
+                    seen[i] = true
+                    while (stack.isNotEmpty()) {
+                        val cur = stack.removeLast()
+                        size++
+                        val cx = cur % w
+                        val cy = cur / w
+                        val neighbors = listOf(
+                            if (cx > 0) cur - 1 else -1,
+                            if (cx < w - 1) cur + 1 else -1,
+                            if (cy > 0) cur - w else -1,
+                            if (cy < scanH - 1) cur + w else -1
+                        )
+                        neighbors.forEach { n ->
+                            if (n >= 0 && mask[n] && !seen[n]) {
+                                seen[n] = true
+                                stack.addLast(n)
+                            }
+                        }
+                    }
+                    if (size >= 40) blobs++
+                }
+                if (blobs > 0) result[name] = blobs
+            }
+            result
+        }.getOrDefault(emptyMap())
+    }
+
     fun capture() {
         val name = "ProofMark_" +
             SimpleDateFormat("yyyyMMdd_HHmmss", Locale.KOREAN).format(Date()) + ".jpg"
@@ -418,6 +487,7 @@ private fun ProofMarkScreen() {
                     Thread {
                         val stamped = createStampedCopy(saved)
                         val colorOperator = detectOperatorByColor(stamped ?: saved)
+                        val photoCounts = countOperatorsInPhoto(stamped ?: saved)
                         if (stamped != null) {
                             runCatching { context.contentResolver.delete(saved, null, null) }
                         }
@@ -426,6 +496,22 @@ private fun ProofMarkScreen() {
                             if (colorOperator != null) {
                                 OPERATORS.firstOrNull { it.name == colorOperator }
                                     ?.let { selectedOperator = it }
+                            }
+                            if (photoCounts.isNotEmpty()) {
+                                // 사진에서 센 대수를 기본값으로 채운다. 틀리면 버튼으로 고친다.
+                                manualCounts = manualCounts.toMutableMap().apply {
+                                    photoCounts.forEach { (name, count) ->
+                                        this[name] = maxOf(this[name] ?: 0, count)
+                                    }
+                                }
+                                val summary = photoCounts.entries.joinToString(", ") {
+                                    "${it.key.substringBefore("·")} ${it.value}대"
+                                }
+                                Toast.makeText(
+                                    context,
+                                    "사진에서 센 대수: $summary",
+                                    Toast.LENGTH_LONG
+                                ).show()
                             }
                             // 사진 속 기기 코드(QR·바코드)를 읽어 기기번호와 대수를 채운다.
                             // 한 대 이상이면 코드가 여러 개 찍히므로 코드 개수 = 대수.
@@ -988,7 +1074,7 @@ private fun ProofMarkScreen() {
         }
 
         Text(
-            "업체별 대수 · QR 못 찍으면 칩을 탭해 세기 (다시 탭하면 +1)",
+            "업체별 대수 · 사진에서 자동으로 세고, 틀리면 버튼으로 고치기",
             modifier = Modifier.padding(horizontal = 16.dp),
             fontSize = 12.sp,
             color = Color.Gray

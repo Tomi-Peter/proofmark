@@ -17,10 +17,10 @@
 | 빔·뉴론 | 보라색 | support-kr@ridebeam.com, support@ridebeam.com, info@neuron.sg | 1877-5025 | Zendesk 신고 양식 |
 | 지쿠 | 연두색 | help@gbike.io | 1833-5748 | 부정주차 신고 링크 |
 | 카카오T 바이크 | 노란색 | help.service@kakaomobility.com | 1599-9400 | 카카오톡 고객센터 채널 |
-| 스윙 | 흰색 | hello@theswing.co.kr | 1688-4356 | 카카오톡 채널 |
-| 디어 | 노란색 | hello@theswing.co.kr, cs@deering.co | 1577-2956 | 카카오톡 채널 |
+| 스윙 | 흰색 | hello@theswing.co.kr | 1688-4356 | 웹 신고 https://callcloud.kr/GSYYp |
+| 디어 | 노란색 | hello@theswing.co.kr, cs@deering.co | 1577-2956 | 웹 신고 https://callcloud.kr/ux8rU |
 | 씽씽 | 노란색 | help@xingxingmobility.com | 1670-3737 | 카카오톡 채널 |
-| 킥고잉 | 민트색 | help@xingxingmobility.com | 1800-7492 | 카카오톡 채널 |
+| 킥고잉 | 로고 확인 | help@xingxingmobility.com | 1800-7492 | 카카오톡 채널 |
 | 일레클 | 파란색 | contact@nine2one.io | 1800-1192 | 주차민원 신고 폼 |
 
 - 1차: 색상 힌트 칩으로 운영사를 직접 선택하고 기기번호를 입력한다.

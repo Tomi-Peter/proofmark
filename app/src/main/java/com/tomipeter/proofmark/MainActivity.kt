@@ -99,18 +99,21 @@ data class Operator(
 private val OPERATORS = listOf(
     // 빔과 뉴론은 2025년 합병해 같은 회사다. 브랜드는 따로 유지되므로
     // 신고 메일은 빔 한국팀과 뉴론 본사에 함께 보낸다.
-    Operator("빔·뉴론", "보라색", "support-kr@ridebeam.com,info@neuron.sg", "1877-5025",
+    Operator("빔·뉴론", "보라색", "support-kr@ridebeam.com,support@ridebeam.com,info@neuron.sg", "1877-5025",
         "https://beammobility.zendesk.com/hc/ko-kr/requests/new"),
     Operator("지쿠", "연두색", "help@gbike.io", "1833-5748",
         "https://link.gbike.io/reportparking"),
-    Operator("카카오T 바이크", "노란색", null, "1599-9400",
-        "https://service.kakaomobility.com/cs/"),
+    Operator("카카오T 바이크", "노란색", "help.service@kakaomobility.com", "1599-9400",
+        "https://pf.kakao.com/_VGxikj"),
     Operator("스윙", "흰색", "hello@theswing.co.kr", "1688-4356",
         "https://pf.kakao.com/_FBxlxmj"),
-    Operator("디어", "노란색", "hello@theswing.co.kr", "1577-2956",
+    Operator("디어", "노란색", "hello@theswing.co.kr,cs@deering.co", "1577-2956",
         "https://pf.kakao.com/_HQxemj"),
-    Operator("씽씽", "노란색", null, "1670-3737", null),
-    Operator("일레클", "전기자전거", null, "1800-1192",
+    Operator("씽씽", "노란색", "help@xingxingmobility.com", "1670-3737",
+        "https://pf.kakao.com/_BJpYj"),
+    Operator("킥고잉", "민트색", "help@xingxingmobility.com", "1800-7492",
+        "https://pf.kakao.com/_xgHyWC"),
+    Operator("일레클", "파란색", "contact@nine2one.io", "1800-1192",
         "https://elecle.typeform.com/to/zTEgWPAT"),
     Operator("기타", "직접 확인", null, null, null)
 )

@@ -150,7 +150,7 @@ private fun ProofMarkScreen() {
     var selectedMode by remember { mutableStateOf("촬영") }
     var selectedOperator by remember { mutableStateOf(OPERATORS.first()) }
     var deviceNumber by remember { mutableStateOf("") }
-    var placeName by remember { mutableStateOf("마산동 자이더빌리지 4단지") }
+    var placeName by remember { mutableStateOf("") }
     var deviceCount by remember { mutableStateOf(1) }
     var capturedPhotos by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var stampScale by remember { mutableStateOf(1f) }
@@ -455,7 +455,7 @@ private fun ProofMarkScreen() {
         }
     }
 
-    // 김포시 신고방 형식: 사진 첨부 + "주소 업체명(대수)" 예) 마산동 자이더빌리지, 빔2
+    // 김포시 신고방 형식: 사진 첨부 + "주소 업체명(대수)" 예) ○○동 ○○아파트, 빔2
     fun gimpoReportText(): String {
         val place = placeName.ifBlank { address }
         val shortName = selectedOperator.name.substringBefore("·")

@@ -1137,7 +1137,51 @@ private fun ProofMarkScreen() {
             }
         }
 
-        if (selectedMode != "촬영") {
+        if (selectedMode == "지도") {
+            // 앱 안 지도: 신고 이력 좌표를 점으로 표시한다. 네이버 지도로는 가지 않는다.
+            val points = history.mapNotNull { entry ->
+                val parts = entry.split("|")
+                val coords = parts.getOrNull(5).orEmpty().split(",")
+                if (coords.size == 2) {
+                    val lat = coords[0].toDoubleOrNull()
+                    val lng = coords[1].toDoubleOrNull()
+                    if (lat != null && lng != null) {
+                        Triple(lat, lng, "${parts.getOrNull(2).orEmpty()} ${parts.getOrNull(0).orEmpty()}")
+                    } else null
+                } else null
+            }
+            val centerLat = points.firstOrNull()?.first ?: location?.latitude ?: 37.615
+            val centerLng = points.firstOrNull()?.second ?: location?.longitude ?: 126.715
+            val markersJs = points.joinToString("\n") { (lat, lng, label) ->
+                "L.marker([$lat,$lng]).addTo(map).bindPopup('${label.replace("'", "")}');"
+            }
+            val mapHtml = """
+                <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+                <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+                <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                <style>html,body,#map{height:100%;margin:0}</style></head>
+                <body><div id="map"></div><script>
+                var map=L.map('map').setView([$centerLat,$centerLng],15);
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+                $markersJs
+                </script></body></html>
+            """.trimIndent()
+            AndroidView(
+                factory = { ctx ->
+                    android.webkit.WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        loadDataWithBaseURL("https://unpkg.com", mapHtml, "text/html", "UTF-8", null)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(420.dp).padding(12.dp)
+            )
+            Text(
+                "신고 장소 ${points.size}곳 표시 중 · 점을 누르면 업체와 날짜가 보입니다",
+                modifier = Modifier.padding(horizontal = 16.dp),
+                fontSize = 13.sp,
+                color = Color.Gray
+            )
+        } else if (selectedMode != "촬영") {
             Text(
                 "$selectedMode 모드는 2차 기능입니다",
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
@@ -1404,7 +1448,7 @@ private fun ProofMarkScreen() {
             modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            listOf("촬영", "신고", "이력").forEach { mode ->
+            listOf("촬영", "신고", "이력", "지도").forEach { mode ->
                 Text(
                     mode,
                     modifier = Modifier.clickable { selectedMode = mode }.padding(8.dp),

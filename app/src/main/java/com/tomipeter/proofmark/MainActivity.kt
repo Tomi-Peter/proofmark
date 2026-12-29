@@ -30,14 +30,14 @@ class MainActivity : Activity() {
                 }, "공유"))
             }
         }
-        @JavascriptInterface fun sharePhotos(json: String, text: String) {
+        @JavascriptInterface fun sharePhotos(json: String, text: String, namesJson: String = "[]") {
             runOnUiThread {
                 try {
                     val arr = JSONArray(json); val uris = arrayListOf<Uri>()
                     val dir = File(cacheDir, "shared").apply { mkdirs() }
                     for (i in 0 until arr.length()) {
                         val data = arr.getString(i).substringAfter("base64,")
-                        val f = File(dir, "bangchikick_${System.currentTimeMillis()}_$i.jpg")
+                        val names = JSONArray(namesJson); val f = File(dir, if (i < names.length()) names.getString(i) else "photo_$i.jpg")
                         f.writeBytes(Base64.decode(data, Base64.DEFAULT))
                         uris.add(FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", f))
                     }
@@ -98,18 +98,18 @@ class MainActivity : Activity() {
                     if(!navigator.share){navigator.share=async d=>{
                       if(d.files&&d.files.length){
                         let urls=[];for(let f of d.files){urls.push(await new Promise(r=>{let fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)}))}
-                        AndroidShare.sharePhotos(JSON.stringify(urls),d.text||'');
+                        AndroidShare.sharePhotos(JSON.stringify(urls),d.text||'',JSON.stringify(d.files.map(f=>f.name)));
                       }else AndroidShare.shareText(d.text||'');
                     }}
                 """.trimIndent(), null)
             }
         }
-        web.setDownloadListener { url, _, _, _, _ ->
+        web.setDownloadListener { url, _, contentDisposition, _, _ ->
             if (url.startsWith("data:")) {
                 try {
                     val bytes = Base64.decode(url.substringAfter("base64,"), Base64.DEFAULT)
                     val values = ContentValues().apply {
-                        put(MediaStore.Images.Media.DISPLAY_NAME, "bangchikick_${System.currentTimeMillis()}.jpg")
+                        put(MediaStore.Images.Media.DISPLAY_NAME, Regex("filename=\"?([^\";]+)").find(contentDisposition ?: "")?.groupValues?.get(1) ?: "photo_${System.currentTimeMillis()}.jpg")
                         put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
                         put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/BangchiKick")
                     }
@@ -118,7 +118,7 @@ class MainActivity : Activity() {
                 } catch (e: Exception) { }
             }
         }
-        web.loadUrl("https://tomi-peter.github.io/proofmark/?v=58&app=1")
+        web.loadUrl("https://tomi-peter.github.io/proofmark/?v=59&app=1")
     }
 
     @Deprecated("Deprecated in Java")

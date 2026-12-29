@@ -22,7 +22,7 @@ button.orange,label.orange{background:#ff6b00;color:#fff;font-weight:bold}
 nav{position:fixed;bottom:0;left:0;right:0;background:#111;display:flex;z-index:9999}
 nav button{flex:1;padding:15px;border:0;background:#111;color:#aaa}nav button.sel{color:#fff;font-weight:bold}
 #map{height:65vh;border-radius:12px}h3{margin:2px 0 7px;font-size:14px}p{margin:5px 0;font-size:13px}
-#photoModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10000;align-items:center;justify-content:center}#photoModal.on{display:flex}#photoModal img{max-width:96vw;max-height:92dvh;object-fit:contain;border-radius:10px}#photoModal button{position:absolute;top:14px;right:14px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;font-size:24px}#hist{overflow-y:auto;flex:1;min-height:0;padding-bottom:6px}#histTitle{font-size:18px;margin:2px 0 6px}.histItem{background:#fff;border-radius:10px;padding:6px 9px;margin:4px 0;box-shadow:0 1px 3px #0001}.histItem b{font-size:13px}.histItem span{float:right;background:#fff3ea;color:#d95d00;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:bold}.histItem p{margin:2px 0 0;color:#555;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style></head><body><header>방치<span>킥</span><small>웹 v58 · 2026-12-29</small></header>
+#photoModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10000;align-items:center;justify-content:center}#photoModal.on{display:flex}#photoModal img{max-width:96vw;max-height:92dvh;object-fit:contain;border-radius:10px}#photoModal button{position:absolute;top:14px;right:14px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;font-size:24px}#hist{overflow-y:auto;flex:1;min-height:0;padding-bottom:6px}#histTitle{font-size:18px;margin:2px 0 6px}.histItem{background:#fff;border-radius:10px;padding:6px 9px;margin:4px 0;box-shadow:0 1px 3px #0001}.histItem b{font-size:13px}.histItem span{float:right;background:#fff3ea;color:#d95d00;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:bold}.histItem p{margin:2px 0 0;color:#555;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style></head><body><header>방치<span>킥</span><small>웹 v59 · 2026-12-29</small></header>
 <section id="s-촬영" class="on"><div id="camWrap"><video id="cam" autoplay muted playsinline></video><div id="camStatus" onclick="startCam()">카메라 켜는 중…</div><button id="shutter" onclick="capture()">촬영</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><button class="big orange" onclick="capture()">촬영</button><label class="big" style="background:#e9ebef;text-align:center;cursor:pointer">사진 업로드<input type="file" accept="image/*" multiple hidden onchange="fromFiles(this)"></label></div><p id="addr">위치는 카메라 다음에 확인합니다</p>
 <p id="photoCount">신고 사진 0장</p></section>
 <section id="s-신고">
@@ -256,7 +256,7 @@ let url=cv.toDataURL("image/jpeg",.92);photos.push(url);
 let im=document.createElement("img");im.src=url;
 addThumb(url);
 $("photoCount").textContent="신고 사진 "+photos.length+"장";$("thumbCount").textContent="신고 사진 "+photos.length+"장";
-let a=document.createElement("a");a.href=url;a.download="bangchikick.jpg";a.click()}
+let a=document.createElement("a");a.href=url;a.download=photoName();a.click()}
 function groups(){return Object.entries(counts).filter(([,n])=>n>0)}
 function place(){let pv=$("place").value.trim();let base=(address||pv).replace("대한민국 ","").replace("경기도 ","");return pv&&address&&pv.startsWith(address)?pv:(pv&&address&&!base.includes(pv)?base+" "+pv:base)}
 function kakaoText(){let g=groups();return "위치: "+place()+"\n업체: "+(g.length?g.map(([i,n])=>OPS[i][1]+n+"대").join(", "):"미확인")}
@@ -264,7 +264,7 @@ function record(ch){history.unshift([new Date().toLocaleString("ko-KR"),place(),
 localStorage.setItem("bangchikick-history",JSON.stringify(history.slice(0,200)))}
 async function copyText(){await navigator.clipboard.writeText(kakaoText());alert("복사했습니다\n"+kakaoText())}
 async function kakao(){await navigator.clipboard.writeText(kakaoText());record("김포시 신고방");
-try{let files=await Promise.all(photos.map(async(u,i)=>new File([await(await fetch(u)).blob()],"bangchikick"+(i+1)+".jpg",{type:"image/jpeg"})));
+try{let files=await Promise.all(photos.map(async(u,i)=>new File([await(await fetch(u)).blob()],photoName(i),{type:"image/jpeg"})));
 await navigator.share({text:kakaoText(),files})}catch(e){open("https://open.kakao.com/o/gKiEfeyg")}}
 async function mailShare(){let o=OPS[sel];let body=`안녕하세요.
 
@@ -276,7 +276,7 @@ ${kakaoText()}
 3. 형식적 자동 회신이 아닌 실제 처리 결과와 방지 계획을 회신해 주세요.
 
 사진을 첨부합니다.`;
-try{let files=await Promise.all(photos.map(async(u,i)=>new File([await(await fetch(u)).blob()],"bangchikick"+(i+1)+".jpg",{type:"image/jpeg"})));
+try{let files=await Promise.all(photos.map(async(u,i)=>new File([await(await fetch(u)).blob()],photoName(i),{type:"image/jpeg"})));
 await navigator.share({title:"[불법주차 신고] "+place(),text:body,files})}catch(e){location.href="mailto:"+o[2]+"?subject="+encodeURIComponent("[불법주차 신고] "+place())+"&body="+encodeURIComponent(body)}record("이메일")}
 function mail(){let o=OPS[sel];record("이메일");location.href=`mailto:${o[2]}?subject=${encodeURIComponent("[불법주차 신고] "+place()+" "+o[0])}&body=${encodeURIComponent(kakaoText()+"\n기기번호: "+($("device").value||"미확인")+"\n즉시 수거와 재발 방지 대책을 요구합니다. 사진은 첨부해 주세요.")}`}
 function callOp(){record("전화");location.href="tel:"+OPS[sel][3]}

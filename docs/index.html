@@ -19,7 +19,7 @@ nav{position:fixed;bottom:0;left:0;right:0;background:#111;display:flex}
 nav button{flex:1;padding:15px;border:0;background:#111;color:#aaa}nav button.sel{color:#fff;font-weight:bold}
 #map{height:65vh;border-radius:12px}h3{margin:2px 0 7px;font-size:14px}p{margin:5px 0;font-size:13px}
 </style></head><body><header>방치<span>킥</span></header>
-<section id="s-촬영" class="on"><video id="cam" autoplay muted playsinline></video><p id="addr">위치 확인 중</p>
+<section id="s-촬영" class="on"><video id="cam" autoplay muted playsinline onclick="startCam()"></video><label class="big orange" style="display:block;text-align:center">폰 카메라로 촬영<input type="file" accept="image/*" capture="environment" hidden onchange="fromFile(this)"></label><p id="addr">위치 확인 중</p>
 <button class="big orange" onclick="capture()">촬영</button><p id="photoCount">신고 사진 0장</p></section>
 <section id="s-신고">
 <div class="card"><div id="thumbs"></div><p id="thumbCount">신고 사진 0장</p></div>
@@ -53,6 +53,7 @@ async function startCam(){try{let st=await navigator.mediaDevices.getUserMedia({
 $("cam").srcObject=st;await $("cam").play()}catch(e){try{let st=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
 $("cam").srcObject=st;await $("cam").play()}catch(e2){$("addr").textContent="카메라를 켤 수 없습니다: "+e2.name}}}
 startCam();
+function fromFile(inp){let f=inp.files[0];if(!f)return;let img=new Image();img.onload=()=>{let cv=$("cv");cv.width=img.width;cv.height=img.height;let x=cv.getContext("2d");x.drawImage(img,0,0);let bh=cv.height*.14;x.fillStyle="rgba(0,0,0,.75)";x.fillRect(0,cv.height-bh,cv.width,bh);x.fillStyle="#fff";x.font=`bold ${bh*.28}px sans-serif`;x.fillText(address,cv.width*.04,cv.height-bh*.55);x.fillText(new Date().toLocaleString("ko-KR"),cv.width*.04,cv.height-bh*.2);let url=cv.toDataURL("image/jpeg",.92);photos.push(url);let im=document.createElement("img");im.src=url;im.onclick=()=>open(url);$("thumbs").appendChild(im);$("photoCount").textContent="신고 사진 "+photos.length+"장";$("thumbCount").textContent="신고 사진 "+photos.length+"장"};img.src=URL.createObjectURL(f)}
 navigator.geolocation?.getCurrentPosition(async p=>{lat=p.coords.latitude;lng=p.coords.longitude;
 try{let r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ko`);let j=await r.json();
 address=(j.display_name||"").split(",").reverse().join(" ").trim()}catch(e){address=lat.toFixed(5)+", "+lng.toFixed(5)}

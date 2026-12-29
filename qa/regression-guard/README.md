@@ -13,6 +13,9 @@ python3 qa/regression-guard/check.py <경로>     # 다른 index.html 검사
 - 전부 PASS면 종료 코드 0, 하나라도 FAIL이면 종료 코드 1.
 - GitHub Actions(`.github/workflows/regression-guard.yml`)가 PR과 main push에서 자동 실행한다.
   검사 파일이 없거나 검사가 실패하면 워크플로가 실패한다.
+- 워크플로 원본은 `qa/regression-guard/regression-guard.yml`에 보관한다.
+  통합 앱에 workflow 권한이 없어 `.github/workflows/` 직접 푸시는 403이며,
+  GitHub 웹 UI에서 이 파일을 `.github/workflows/regression-guard.yml`로 등록해야 한다.
 
 ## 검사 대상 12개 항목
 

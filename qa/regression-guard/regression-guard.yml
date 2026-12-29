@@ -1,0 +1,28 @@
+name: Regression Guard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  regression-guard:
+    name: regression-guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 검사 파일 존재 확인 (누락 시 차단)
+        run: |
+          test -f qa/regression-guard/check.py || { echo "::error::qa/regression-guard/check.py 누락 — 검사 우회 금지"; exit 1; }
+          test -f qa/regression-guard/README.md || { echo "::error::qa/regression-guard/README.md 누락"; exit 1; }
+          test -f AGENTS.md || { echo "::error::AGENTS.md 누락"; exit 1; }
+      - name: 검사 항목 12개 유지 확인 (기준 삭제·완화 차단)
+        run: |
+          count=$(grep -cE '^\s*\("' qa/regression-guard/check.py)
+          echo "검사 항목 수: $count"
+          test "$count" -ge 12 || { echo "::error::검사 항목이 12개 미만입니다 — 기준 삭제·완화 금지"; exit 1; }
+      - name: 회귀 검사 실행 (실패 시 차단)
+        run: python3 qa/regression-guard/check.py docs/index.html

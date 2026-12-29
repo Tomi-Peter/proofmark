@@ -22,7 +22,7 @@ button.orange,label.orange{background:#ff6b00;color:#fff;font-weight:bold}
 nav{position:fixed;bottom:0;left:0;right:0;background:#111;display:flex;z-index:9999}
 nav button{flex:1;padding:15px;border:0;background:#111;color:#aaa}nav button.sel{color:#fff;font-weight:bold}
 #map{height:65vh;border-radius:12px}h3{margin:2px 0 7px;font-size:14px}p{margin:5px 0;font-size:13px}
-</style></head><body><header>방치<span>킥</span><small>웹 v43 · 2026-12-29</small></header>
+</style></head><body><header>방치<span>킥</span><small>웹 v44 · 2026-12-29</small></header>
 <section id="s-촬영" class="on"><div id="camWrap"><video id="cam" autoplay muted playsinline></video><div id="camStatus" onclick="startCam()">카메라 켜는 중…</div><button id="shutter" onclick="capture()">촬영</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><button class="big orange" onclick="capture()">촬영</button><label class="big" style="background:#e9ebef;text-align:center;cursor:pointer">사진 업로드<input type="file" accept="image/*" multiple hidden onchange="fromFiles(this)"></label></div><p id="addr">위치는 카메라 다음에 확인합니다</p>
 <p id="photoCount">신고 사진 0장</p></section>
 <section id="s-신고">
@@ -104,10 +104,55 @@ function addThumb(url){let w=document.createElement("div");w.className="tw";let 
 let x=document.createElement("button");x.className="del";x.textContent="×";x.onclick=e=>{e.stopPropagation();photos=photos.filter(u=>u!==url);w.remove();
 $("photoCount").textContent="신고 사진 "+photos.length+"장";$("thumbCount").textContent="신고 사진 "+photos.length+"장"};
 w.append(im,x);$("thumbs").appendChild(w)}
+
+let tessLoading=null;
+function loadTesseract(){if(window.Tesseract)return Promise.resolve();if(tessLoading)return tessLoading;
+tessLoading=new Promise((res,rej)=>{let sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});return tessLoading}
+function extractDeviceCodes(text){
+ let raw=String(text||""),up=raw.toUpperCase(),out=[];
+ let add=v=>{v=String(v||"").toUpperCase().replace(/[^A-Z0-9-]/g,"");if(v.length>=4&&v.length<=20&&!out.includes(v))out.push(v)};
+ try{let u=new URL(raw);["id","device","deviceId","code","serial","bike","scooter"].forEach(k=>add(u.searchParams.get(k)));
+  u.pathname.split("/").forEach(seg=>{if(/^[A-Za-z]{1,3}-?\d{3,8}$/.test(seg)||/^\d{5,8}$/.test(seg))add(seg)})}catch(e){}
+ let compact=up.replace(/[^A-Z0-9-]/g,"");
+ (compact.match(/[A-Z]{2}\d{3}(?!\d)/g)||[]).forEach(add);
+ (up.match(/\b[A-Z]{1,3}-?\d{4,8}\b/g)||[]).forEach(add);
+ (up.match(/\b\d{5,8}\b/g)||[]).forEach(add);
+ return out}
+function detectOperator(text){
+ let t=String(text||"").toLowerCase();
+ let rules=[[0,/beam|neuron/],[1,/gbike|gcoo/],[2,/kakao/],[3,/swing/],[4,/deer|deering/],[5,/xingxing/],[6,/kickgoing/],[7,/elecle|nine2one/]];
+ let hit=rules.find(([,re])=>re.test(t));if(!hit)return;
+ sel=hit[0];OPS.forEach((_,j)=>$("op"+j).classList.toggle("sel",j===sel))}
+function mergeDeviceCodes(codes){
+ if(!codes.length)return false;
+ let cur=$("device").value.split(",").map(x=>x.trim()).filter(Boolean);
+ codes.forEach(c=>{if(!cur.includes(c))cur.push(c)});
+ $("device").value=cur.join(", ");
+ counts[sel]=Math.max(counts[sel]||0,cur.length);renderCounts();
+ $("thumbCount").textContent="신고 사진 "+photos.length+"장 · 기기번호 "+cur.join(", ");
+ return true}
+async function recognizeDevice(source){
+ $("device").placeholder="기기번호 인식 중…";
+ try{
+  let texts=[];
+  if("BarcodeDetector" in window){
+   try{let det=new BarcodeDetector({formats:["qr_code","code_128","code_39","ean_13","ean_8","upc_a","upc_e","data_matrix","pdf417"]});
+    let found=await det.detect(source);texts=found.map(x=>x.rawValue).filter(Boolean)}catch(e){}
+  }
+  let codes=[...new Set(texts.flatMap(extractDeviceCodes))];
+  texts.forEach(detectOperator);
+  if(!codes.length){
+   await loadTesseract();
+   let result=await Tesseract.recognize(source,"eng",{tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"});
+   let text=result?.data?.text||"";detectOperator(text);codes=extractDeviceCodes(text);
+  }
+  if(!mergeDeviceCodes(codes))$("thumbCount").textContent="신고 사진 "+photos.length+"장 · 기기번호 인식 실패";
+ }catch(e){$("thumbCount").textContent="신고 사진 "+photos.length+"장 · 기기번호 인식 실패"}
+ $("device").placeholder="기기번호 (쉼표로 여러 대)"}
 function fromFiles(inp){[...inp.files].forEach(f=>fromFile({files:[f]}))}
-function fromFile(inp){let f=inp.files[0];if(!f)return;let img=new Image();img.onload=()=>{let cv=$("cv");cv.width=img.width;cv.height=img.height;let x=cv.getContext("2d");x.drawImage(img,0,0);let bh=cv.height*.14;x.fillStyle="rgba(0,0,0,.75)";x.fillRect(0,cv.height-bh,cv.width,bh);x.fillStyle="#fff";x.font=`bold ${bh*.28}px sans-serif`;x.fillText(address,cv.width*.04,cv.height-bh*.55);x.fillText(new Date().toLocaleString("ko-KR"),cv.width*.04,cv.height-bh*.2);let url=cv.toDataURL("image/jpeg",.92);photos.push(url);navigator.clipboard?.writeText(kakaoText()).catch(()=>{});addThumb(url);$("photoCount").textContent="신고 사진 "+photos.length+"장";$("thumbCount").textContent="신고 사진 "+photos.length+"장"};img.src=URL.createObjectURL(f)}
+function fromFile(inp){let f=inp.files[0];if(!f)return;let img=new Image();img.onload=()=>{recognizeDevice(img);let cv=$("cv");cv.width=img.width;cv.height=img.height;let x=cv.getContext("2d");x.drawImage(img,0,0);let bh=cv.height*.14;x.fillStyle="rgba(0,0,0,.75)";x.fillRect(0,cv.height-bh,cv.width,bh);x.fillStyle="#fff";x.font=`bold ${bh*.28}px sans-serif`;x.fillText(address,cv.width*.04,cv.height-bh*.55);x.fillText(new Date().toLocaleString("ko-KR"),cv.width*.04,cv.height-bh*.2);let url=cv.toDataURL("image/jpeg",.92);photos.push(url);navigator.clipboard?.writeText(kakaoText()).catch(()=>{});addThumb(url);$("photoCount").textContent="신고 사진 "+photos.length+"장";$("thumbCount").textContent="신고 사진 "+photos.length+"장"};img.src=URL.createObjectURL(f)}
 function capture(){let v=$("cam");if(!camReady||!v.videoWidth){startCam();return}let cv=$("cv");cv.width=v.videoWidth||1080;cv.height=v.videoHeight||1440;let x=cv.getContext("2d");
-x.drawImage(v,0,0,cv.width,cv.height);let bh=cv.height*.14;x.fillStyle="rgba(0,0,0,.75)";x.fillRect(0,cv.height-bh,cv.width,bh);
+x.drawImage(v,0,0,cv.width,cv.height);let raw=document.createElement("canvas");raw.width=cv.width;raw.height=cv.height;raw.getContext("2d").drawImage(cv,0,0);recognizeDevice(raw);let bh=cv.height*.14;x.fillStyle="rgba(0,0,0,.75)";x.fillRect(0,cv.height-bh,cv.width,bh);
 x.fillStyle="#f5a623";x.fillRect(0,cv.height-bh,cv.width*.012,bh);x.fillStyle="#fff";let now=new Date();
 x.font=`bold ${bh*.24}px sans-serif`;x.fillText(address,cv.width*.04,cv.height-bh*.72);
 x.font=`bold ${bh*.34}px sans-serif`;x.fillText(now.toTimeString().slice(0,5),cv.width*.04,cv.height-bh*.34);

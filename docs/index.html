@@ -22,7 +22,7 @@ button.orange,label.orange{background:#ff6b00;color:#fff;font-weight:bold}
 nav{position:fixed;bottom:0;left:0;right:0;background:#111;display:flex;z-index:9999}
 nav button{flex:1;padding:15px;border:0;background:#111;color:#aaa}nav button.sel{color:#fff;font-weight:bold}
 #map{height:65vh;border-radius:12px}h3{margin:2px 0 7px;font-size:14px}p{margin:5px 0;font-size:13px}
-#photoModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10000;align-items:center;justify-content:center}#photoModal.on{display:flex}#photoModal img{max-width:96vw;max-height:92dvh;object-fit:contain;border-radius:10px}#photoModal button{position:absolute;top:14px;right:14px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;font-size:24px}</style></head><body><header>방치<span>킥</span><small>웹 v47 · 2026-12-29</small></header>
+#photoModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10000;align-items:center;justify-content:center}#photoModal.on{display:flex}#photoModal img{max-width:96vw;max-height:92dvh;object-fit:contain;border-radius:10px}#photoModal button{position:absolute;top:14px;right:14px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;font-size:24px}</style></head><body><header>방치<span>킥</span><small>웹 v48 · 2026-12-29</small></header>
 <section id="s-촬영" class="on"><div id="camWrap"><video id="cam" autoplay muted playsinline></video><div id="camStatus" onclick="startCam()">카메라 켜는 중…</div><button id="shutter" onclick="capture()">촬영</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><button class="big orange" onclick="capture()">촬영</button><label class="big" style="background:#e9ebef;text-align:center;cursor:pointer">사진 업로드<input type="file" accept="image/*" multiple hidden onchange="fromFiles(this)"></label></div><p id="addr">위치는 카메라 다음에 확인합니다</p>
 <p id="photoCount">신고 사진 0장</p></section>
 <section id="s-신고">
@@ -41,7 +41,7 @@ nav button{flex:1;padding:15px;border:0;background:#111;color:#aaa}nav button.se
 <div id="photoModal" onclick="closePhoto()"><img id="photoModalImg"><button onclick="closePhoto()">×</button></div><nav id="tabs"></nav><canvas id="cv" hidden></canvas>
 <script>
 const OPS=[["빔·뉴론","빔","support-kr@ridebeam.com","18775025"],["지쿠","지쿠","help@gbike.io","18335748"],["카카오T 바이크","카카오","help.service@kakaomobility.com","15999400"],["스윙","스윙","hello@theswing.co.kr","16884356"],["디어","디어","cs@deering.co","15772956"],["씽씽","씽씽","help@xingxingmobility.com","16703737"],["킥고잉","킥고잉","help@xingxingmobility.com","18007492"],["일레클","일레클","contact@nine2one.io","18001192"]];
-let sel=0,counts={},photos=[],lat=null,lng=null,address="",map=null;
+let sel=0,counts={},photos=[],lat=null,lng=null,address="",map=null,buildingName="";
 let history=JSON.parse(localStorage.getItem("bangchikick-history")||"[]");
 const $=id=>document.getElementById(id);
 ["촬영","신고","지도","이력"].forEach((t,i)=>{let b=document.createElement("button");b.textContent=t;if(!i)b.className="sel";
@@ -90,13 +90,14 @@ async function nearestAddress(road,dong){
   let score=d+(road&&t["addr:street"]!==road?80:0);
   if(!best||score<best.score)best={score,d,t}}
  if(!best||best.d>180)return "";
- let t=best.t;if(t.name&&!$("place").value)$("place").value=t.name;return [t["addr:city"]||"김포시",dong||t["addr:quarter"]||t["addr:suburb"],t["addr:street"],t["addr:housenumber"]].filter(Boolean).join(" ")}
+ let t=best.t;if(t.name)buildingName=t.name;return [t["addr:city"]||"김포시",dong||t["addr:quarter"]||t["addr:suburb"],t["addr:street"],t["addr:housenumber"]].filter(Boolean).join(" ")}
 function startGeo(){if(geoStarted)return;geoStarted=true;$("addr").textContent="위치 확인 중";
 navigator.geolocation?.getCurrentPosition(async p=>{lat=p.coords.latitude;lng=p.coords.longitude;
 try{let r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}&accept-language=ko`);let j=await r.json();
-let a=j.address||{},dong=dongOf(a);let pname=j.name||a.building||a.amenity||a.shop||a.tourism||"";if(pname&&!$("place").value)$("place").value=pname;
+let a=j.address||{},dong=dongOf(a);let pname=j.name||a.building||a.amenity||a.shop||a.tourism||"";if(pname&&pname!==a.road&&pname!==dong)buildingName=pname;
 address=[a.city||a.county,dong,a.road,a.house_number].filter(Boolean).join(" ");
 if(!a.house_number){let near=await nearestAddress(a.road,dong).catch(()=> "");if(near)address=near}
+$("place").value=address+(buildingName&&!address.includes(buildingName)?" "+buildingName:"");
 }catch(e){address=lat.toFixed(5)+", "+lng.toFixed(5)}
 $("addr").textContent=address;navigator.clipboard?.writeText(kakaoText()).catch(()=>{})},()=>$("addr").textContent="위치 권한이 필요합니다",{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
 startCam();
@@ -167,7 +168,7 @@ addThumb(url);
 $("photoCount").textContent="신고 사진 "+photos.length+"장";$("thumbCount").textContent="신고 사진 "+photos.length+"장";
 let a=document.createElement("a");a.href=url;a.download="bangchikick.jpg";a.click()}
 function groups(){let g=Object.entries(counts).filter(([,n])=>n>0);return g.length?g:[[sel,1]]}
-function place(){let pv=$("place").value.trim();let base=(address||pv).replace("대한민국 ","").replace("경기도 ","");return pv&&address&&!base.includes(pv)?base+" "+pv:base}
+function place(){let pv=$("place").value.trim();let base=(address||pv).replace("대한민국 ","").replace("경기도 ","");return pv&&address&&pv.startsWith(address)?pv:(pv&&address&&!base.includes(pv)?base+" "+pv:base)}
 function kakaoText(){return "위치: "+place()+"\n업체: "+groups().map(([i,n])=>OPS[i][1]+n+"대").join(", ")}
 function record(ch){history.unshift([new Date().toLocaleString("ko-KR"),place(),OPS[sel][0],$("device").value||"미확인",ch,lat,lng].join("|"));
 localStorage.setItem("bangchikick-history",JSON.stringify(history.slice(0,200)))}

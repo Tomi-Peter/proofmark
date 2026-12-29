@@ -22,7 +22,7 @@ button.orange,label.orange{background:#ff6b00;color:#fff;font-weight:bold}
 nav{position:fixed;bottom:0;left:0;right:0;background:#111;display:flex;z-index:9999}
 nav button{flex:1;padding:15px;border:0;background:#111;color:#aaa}nav button.sel{color:#fff;font-weight:bold}
 #map{height:65vh;border-radius:12px}h3{margin:2px 0 7px;font-size:14px}p{margin:5px 0;font-size:13px}
-</style></head><body><header>방치<span>킥</span><small>웹 v42 · 2026-12-29</small></header>
+</style></head><body><header>방치<span>킥</span><small>웹 v43 · 2026-12-29</small></header>
 <section id="s-촬영" class="on"><div id="camWrap"><video id="cam" autoplay muted playsinline></video><div id="camStatus" onclick="startCam()">카메라 켜는 중…</div><button id="shutter" onclick="capture()">촬영</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><button class="big orange" onclick="capture()">촬영</button><label class="big" style="background:#e9ebef;text-align:center;cursor:pointer">사진 업로드<input type="file" accept="image/*" multiple hidden onchange="fromFiles(this)"></label></div><p id="addr">위치는 카메라 다음에 확인합니다</p>
 <p id="photoCount">신고 사진 0장</p></section>
 <section id="s-신고">
@@ -79,11 +79,26 @@ async function startCam(){
   camMsg(guide);
  }finally{camStarting=false;startGeo()}
 }
+function dongOf(a){return [a.quarter,a.neighbourhood,a.suburb,a.city_district,a.village,a.hamlet].find(x=>x&&x.endsWith("동"))||[a.quarter,a.neighbourhood,a.village,a.hamlet].find(Boolean)||""}
+async function nearestAddress(road,dong){
+ let q=`[out:json][timeout:10];(node(around:180,${lat},${lng})["addr:housenumber"]["addr:street"];way(around:180,${lat},${lng})["addr:housenumber"]["addr:street"];relation(around:180,${lat},${lng})["addr:housenumber"]["addr:street"];);out center tags;`;
+ let r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"User-Agent":"BangchiKick/1.0","Accept":"application/json","Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:new URLSearchParams({data:q})});
+ if(!r.ok)throw new Error("overpass "+r.status);
+ let j=await r.json(),best=null;
+ for(let e of j.elements||[]){let t=e.tags||{},c=e.center||e;if(!t["addr:housenumber"]||!t["addr:street"]||c.lat==null)continue;
+  let dy=(c.lat-lat)*111320,dx=(c.lon-lng)*111320*Math.cos(lat*Math.PI/180),d=Math.hypot(dx,dy);
+  let score=d+(road&&t["addr:street"]!==road?80:0);
+  if(!best||score<best.score)best={score,d,t}}
+ if(!best||best.d>180)return "";
+ let t=best.t;return [t["addr:city"]||"김포시",dong||t["addr:quarter"]||t["addr:suburb"],t["addr:street"],t["addr:housenumber"]].filter(Boolean).join(" ")}
 function startGeo(){if(geoStarted)return;geoStarted=true;$("addr").textContent="위치 확인 중";
 navigator.geolocation?.getCurrentPosition(async p=>{lat=p.coords.latitude;lng=p.coords.longitude;
 try{let r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}&accept-language=ko`);let j=await r.json();
-let a=j.address||{};address=[a.city||a.county,[a.suburb,a.neighbourhood,a.village].find(x=>x&&x.endsWith("동")),a.road,a.house_number].filter(Boolean).join(" ")}catch(e){address=lat.toFixed(5)+", "+lng.toFixed(5)}
-$("addr").textContent=address},()=>$("addr").textContent="위치 권한이 필요합니다",{timeout:10000})}
+let a=j.address||{},dong=dongOf(a);
+address=[a.city||a.county,dong,a.road,a.house_number].filter(Boolean).join(" ");
+if(!a.house_number){let near=await nearestAddress(a.road,dong).catch(()=> "");if(near)address=near}
+}catch(e){address=lat.toFixed(5)+", "+lng.toFixed(5)}
+$("addr").textContent=address;navigator.clipboard?.writeText(kakaoText()).catch(()=>{})},()=>$("addr").textContent="위치 권한이 필요합니다",{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
 startCam();
 function addThumb(url){let w=document.createElement("div");w.className="tw";let im=document.createElement("img");im.src=url;im.onclick=()=>open(url);
 let x=document.createElement("button");x.className="del";x.textContent="×";x.onclick=e=>{e.stopPropagation();photos=photos.filter(u=>u!==url);w.remove();
@@ -104,7 +119,7 @@ $("photoCount").textContent="신고 사진 "+photos.length+"장";$("thumbCount")
 let a=document.createElement("a");a.href=url;a.download="bangchikick.jpg";a.click()}
 function groups(){let g=Object.entries(counts).filter(([,n])=>n>0);return g.length?g:[[sel,1]]}
 function place(){return (address||$("place").value).replace("대한민국 ","").replace("경기도 ","")}
-function kakaoText(){return "위치 : "+place()+"\n업체 : "+groups().map(([i,n])=>OPS[i][1]+n+"대").join(", ")}
+function kakaoText(){return "위치: "+place()+"\n업체: "+groups().map(([i,n])=>OPS[i][1]+n+"대").join(", ")}
 function record(ch){history.unshift([new Date().toLocaleString("ko-KR"),place(),OPS[sel][0],$("device").value||"미확인",ch,lat,lng].join("|"));
 localStorage.setItem("bangchikick-history",JSON.stringify(history.slice(0,200)))}
 async function copyText(){await navigator.clipboard.writeText(kakaoText());alert("복사했습니다\n"+kakaoText())}

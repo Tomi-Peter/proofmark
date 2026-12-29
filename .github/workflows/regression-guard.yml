@@ -1,0 +1,25 @@
+# 회귀 방지 게이트 — qa/regression-guard/README.md 참고.
+# 이 파일은 .github/workflows/regression-guard.yml 로 복사되어야 Actions 가 실행된다.
+# (GitHub 웹 UI 에서 해당 경로로 새 파일을 만들어 이 내용을 붙여넣는다.)
+name: regression-guard
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: 방치킥 회귀 검사 (12항목)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: 회귀 검사 실행
+        run: python3 qa/regression-guard/check_regression.py

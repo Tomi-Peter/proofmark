@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Geocoder
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -17,11 +18,23 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import org.json.JSONArray
 import java.io.File
+import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
 
+    inner class AddressBridge {
+        @JavascriptInterface fun getJibun(lat: Double, lng: Double): String {
+            return try {
+                @Suppress("DEPRECATION") val list = Geocoder(this@MainActivity, Locale.KOREA).getFromLocation(lat, lng, 1)
+                val a = list?.firstOrNull() ?: return ""
+                var line = a.getAddressLine(0) ?: return ""
+                line = line.removePrefix("대한민국 ").removePrefix("경기도 ")
+                line
+            } catch (e: Exception) { "" }
+        }
+    }
     inner class Bridge {
         @JavascriptInterface fun shareText(text: String) {
             runOnUiThread {
@@ -66,7 +79,7 @@ class MainActivity : Activity() {
             mediaPlaybackRequiresUserGesture = false; allowFileAccess = true; allowContentAccess = true
             setGeolocationEnabled(true); loadsImagesAutomatically = true
         }
-        web.addJavascriptInterface(Bridge(), "AndroidShare")
+        web.addJavascriptInterface(Bridge(), "AndroidShare"); web.addJavascriptInterface(AddressBridge(), "AndroidAddress")
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread { request.grant(request.resources) }
@@ -118,7 +131,7 @@ class MainActivity : Activity() {
                 } catch (e: Exception) { }
             }
         }
-        web.loadUrl("https://tomi-peter.github.io/proofmark/?v=60&app=1")
+        web.loadUrl("https://tomi-peter.github.io/proofmark/?v=61&app=1")
     }
 
     @Deprecated("Deprecated in Java")

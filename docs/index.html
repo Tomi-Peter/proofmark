@@ -22,7 +22,7 @@ button.orange,label.orange{background:#ff6b00;color:#fff;font-weight:bold}
 nav{position:fixed;bottom:0;left:0;right:0;background:#111;display:flex;z-index:9999}
 nav button{flex:1;padding:15px;border:0;background:#111;color:#aaa}nav button.sel{color:#fff;font-weight:bold}
 #map{height:65vh;border-radius:12px}h3{margin:2px 0 7px;font-size:14px}p{margin:5px 0;font-size:13px}
-</style></head><body><header>방치<span>킥</span><small>웹 v17 · 2026-12-29</small></header>
+</style></head><body><header>방치<span>킥</span><small>웹 v18 · 2026-12-29</small></header>
 <section id="s-촬영" class="on"><div id="camWrap"><video id="cam" autoplay muted playsinline></video><div id="camStatus" onclick="startCam()">카메라 켜는 중…</div></div><button class="big orange" style="margin-top:6px" onclick="capture()">촬영</button><p id="addr">위치는 카메라 다음에 확인합니다</p>
 <p id="photoCount">신고 사진 0장</p></section>
 <section id="s-신고">
@@ -109,7 +109,8 @@ await navigator.share({title:"[불법주차 신고] "+place(),text:kakaoText(),f
 function mail(){let o=OPS[sel];record("이메일");location.href=`mailto:${o[2]}?subject=${encodeURIComponent("[불법주차 신고] "+place()+" "+o[0])}&body=${encodeURIComponent(kakaoText()+"\n기기번호: "+($("device").value||"미확인")+"\n즉시 수거와 재발 방지 대책을 요구합니다. 사진은 첨부해 주세요.")}`}
 function callOp(){record("전화");location.href="tel:"+OPS[sel][3]}
 async function oneTouch(){await kakao()}
-async function pickle(){let t=`${OPS[sel][0]} 고객센터 ${OPS[sel][3]} 로 전화해서 신고해줘. ${kakaoText()}`;await navigator.clipboard.writeText(t);record("피클 전화");alert("피클 요청 문구를 복사했습니다")}
+async function pickle(){let t=`${OPS[sel][0]} 고객센터 ${OPS[sel][3]} 로 전화해서 신고해줘. ${kakaoText()}`;await navigator.clipboard.writeText(t);record("피클 전화");
+location.href="intent://#Intent;package=com.pickle.client;action=android.intent.action.SEND;type=text/plain;S.android.intent.extra.TEXT="+encodeURIComponent(t)+";end"}
 async function civil(){await navigator.clipboard.writeText("[반복 불법주차 민원]\n"+kakaoText());record("민원");open("https://www.safetyreport.go.kr")}
 function showMap(){if(!window.L){let s=document.createElement("script");s.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";s.onload=showMap;$("mapInfo").textContent="지도 불러오는 중";document.head.appendChild(s);return}
 if(!map){map=L.map("map").setView([lat||37.615,lng||126.715],15);

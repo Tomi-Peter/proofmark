@@ -12,8 +12,8 @@ android {
         applicationId = "com.tomipeter.proofmark"
         minSdk = 26
         targetSdk = 35
-        versionCode = 64
-        versionName = "1.64"
+        versionCode = 65
+        versionName = "1.65"
     }
 
     buildTypes {

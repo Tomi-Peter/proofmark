@@ -36,6 +36,30 @@ class MainActivity : Activity() {
         }
     }
     inner class Bridge {
+        private val saved = mutableListOf<File>()
+        @JavascriptInterface fun clearPhotos() { saved.clear() }
+        @JavascriptInterface fun addPhoto(dataUrl: String, name: String) {
+            try {
+                val dir = File(cacheDir, "shared").apply { mkdirs() }
+                val f = File(dir, name)
+                f.writeBytes(Base64.decode(dataUrl.substringAfter("base64,"), Base64.DEFAULT))
+                saved.add(f)
+            } catch (e: Exception) { runOnUiThread { Toast.makeText(this@MainActivity, "사진 저장 실패: " + e.message, Toast.LENGTH_LONG).show() } }
+        }
+        @JavascriptInterface fun shareSaved(text: String) {
+            runOnUiThread {
+                try {
+                    val uris = ArrayList(saved.map { FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", it) })
+                    val intent = if (uris.size == 1) Intent(Intent.ACTION_SEND).apply {
+                        type = "image/jpeg"; putExtra(Intent.EXTRA_STREAM, uris[0]); putExtra(Intent.EXTRA_TEXT, text)
+                    } else Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                        type = "image/jpeg"; putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris); putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    startActivity(Intent.createChooser(intent, "공유"))
+                } catch (e: Exception) { Toast.makeText(this@MainActivity, "공유 실패: " + e.message, Toast.LENGTH_LONG).show() }
+            }
+        }
         @JavascriptInterface fun shareText(text: String) {
             runOnUiThread {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {

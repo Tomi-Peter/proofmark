@@ -61,7 +61,7 @@ class MainActivity : Activity() {
                     }
                     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     startActivity(Intent.createChooser(intent, "공유"))
-                } catch (e: Exception) { Toast.makeText(this@MainActivity, "공유 실패", Toast.LENGTH_SHORT).show() }
+                } catch (e: Exception) { Toast.makeText(this@MainActivity, "공유 실패: " + e.message, Toast.LENGTH_LONG).show() }
             }
         }
     }
@@ -108,12 +108,12 @@ class MainActivity : Activity() {
             }
             override fun onPageFinished(view: WebView, url: String) {
                 view.evaluateJavascript("""
-                    if(!navigator.share){navigator.share=async d=>{
+                    navigator.canShare=()=>true;navigator.share=async d=>{
                       if(d.files&&d.files.length){
                         let urls=[];for(let f of d.files){urls.push(await new Promise(r=>{let fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)}))}
                         AndroidShare.sharePhotos(JSON.stringify(urls),d.text||'',JSON.stringify(d.files.map(f=>f.name)));
                       }else AndroidShare.shareText(d.text||'');
-                    }}
+                    };
                 """.trimIndent(), null)
             }
         }
@@ -131,7 +131,7 @@ class MainActivity : Activity() {
                 } catch (e: Exception) { }
             }
         }
-        web.loadUrl("https://tomi-peter.github.io/proofmark/?v=61&app=1")
+        web.loadUrl("https://tomi-peter.github.io/proofmark/?v=62&app=1")
     }
 
     @Deprecated("Deprecated in Java")

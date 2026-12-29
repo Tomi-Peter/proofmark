@@ -4,22 +4,26 @@
 *{box-sizing:border-box}body{font-family:sans-serif;margin:0;padding:0 0 90px;background:#eef0f3;color:#111}
 header{background:#111;color:#fff;padding:7px 12px;font-weight:bold;font-size:16px}header span{color:#ff7a00}
 section{display:none;padding:8px}section.on{display:block}
-video{width:100%;height:42vh;object-fit:cover;background:#000;border-radius:12px}
-#thumbs{display:flex;gap:5px;overflow-x:auto}#thumbs img{width:24%;height:48px;object-fit:cover;border-radius:8px;flex:none}
+video{width:100%;height:68vh;object-fit:cover;background:#000;border-radius:12px;display:block}
+#camWrap{position:relative}
+#camStatus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;background:rgba(0,0,0,.55);border-radius:12px;padding:16px;font-size:15px;line-height:1.5;cursor:pointer}
+#camStatus.hide{display:none}
+header small{float:right;font-size:11px;color:#999;font-weight:normal;margin-top:4px}
+#thumbs{display:flex;gap:5px;overflow-x:auto}#thumbs img{width:32%;height:96px;object-fit:cover;border-radius:8px;flex:none}
 .card{background:#fff;border-radius:10px;padding:6px;margin:4px 0;box-shadow:0 1px 3px #0001}
 #ops{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
-.op{background:#f1f2f4;border:2px solid transparent;border-radius:8px;padding:3px 1px;text-align:center;font-size:11px;min-width:0}
+.op{background:#f1f2f4;border:2px solid transparent;border-radius:10px;padding:8px 2px;text-align:center;font-size:13px;min-width:0}
 .op.sel{border-color:#ff6b00;background:#fff3ea}.op b{font-size:13px;min-width:28px;display:inline-block}.step{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:999px;margin-top:4px;padding:2px}
 .op button{border:0;border-radius:50%;width:20px;height:20px;background:#f1f2f4;font-size:15px}
-input{width:100%;padding:7px;margin:2px 0;font-size:13px;border:1px solid #ddd;border-radius:9px}
+input{width:100%;padding:12px;margin:2px 0;font-size:13px;border:1px solid #ddd;border-radius:9px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-button.big,label.big{width:100%;padding:8px;border:0;border-radius:10px;background:#fff;font-size:13px;box-shadow:0 1px 3px #0001}
+button.big,label.big{width:100%;padding:13px;border:0;border-radius:10px;background:#fff;font-size:13px;box-shadow:0 1px 3px #0001}
 button.orange,label.orange{background:#ff6b00;color:#fff;font-weight:bold}
 nav{position:fixed;bottom:0;left:0;right:0;background:#111;display:flex;z-index:9999}
 nav button{flex:1;padding:15px;border:0;background:#111;color:#aaa}nav button.sel{color:#fff;font-weight:bold}
 #map{height:65vh;border-radius:12px}h3{margin:2px 0 7px;font-size:14px}p{margin:5px 0;font-size:13px}
-</style></head><body><header>방치<span>킥</span></header>
-<section id="s-촬영" class="on"><video id="cam" autoplay muted playsinline onclick="startCam()"></video><button class="big orange" onclick="capture()">촬영</button><p id="addr">위치 확인 중</p>
+</style></head><body><header>방치<span>킥</span><small>웹 v10 · 2026-12-29</small></header>
+<section id="s-촬영" class="on"><div id="camWrap"><video id="cam" autoplay muted playsinline></video><div id="camStatus" onclick="startCam()">카메라 켜는 중…</div></div><button class="big orange" style="margin-top:6px" onclick="capture()">촬영</button><p id="addr">위치는 카메라 다음에 확인합니다</p>
 <p id="photoCount">신고 사진 0장</p></section>
 <section id="s-신고">
 <div class="card"><div id="thumbs"></div><p id="thumbCount">신고 사진 0장</p></div>
@@ -35,7 +39,7 @@ nav button{flex:1;padding:15px;border:0;background:#111;color:#aaa}nav button.se
 <section id="s-이력"><h2 id="histTitle"></h2><div id="hist"></div>
 <button class="big" onclick="exportHist()">이력 백업 내보내기</button></section>
 <nav id="tabs"></nav><canvas id="cv" hidden></canvas>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+<script>
 const OPS=[["빔·뉴론","빔","support-kr@ridebeam.com","18775025"],["지쿠","지쿠","help@gbike.io","18335748"],["카카오T 바이크","카카오","help.service@kakaomobility.com","15999400"],["스윙","스윙","hello@theswing.co.kr","16884356"],["디어","디어","cs@deering.co","15772956"],["씽씽","씽씽","help@xingxingmobility.com","16703737"],["킥고잉","킥고잉","help@xingxingmobility.com","18007492"],["일레클","일레클","contact@nine2one.io","18001192"]];
 let sel=0,counts={},photos=[],lat=null,lng=null,address="",map=null;
 let history=JSON.parse(localStorage.getItem("bangchikick-history")||"[]");
@@ -49,16 +53,40 @@ let m=document.createElement("button");m.textContent="-";m.onclick=e=>{e.stopPro
 let pl=document.createElement("button");pl.textContent="+";pl.onclick=e=>{e.stopPropagation();counts[i]=(counts[i]||0)+1;renderCounts()};
 step.append(m,b,pl);d.onclick=()=>{sel=i;OPS.forEach((_,j)=>$("op"+j).classList.toggle("sel",j===i))};$("ops").appendChild(d)});
 function renderCounts(){OPS.forEach((o,i)=>{$("count"+i).textContent=(counts[i]||0)+"대"})} 
-async function startCam(){try{let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-$("cam").srcObject=st;await $("cam").play()}catch(e){try{let st=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
-$("cam").srcObject=st;await $("cam").play()}catch(e2){$("addr").textContent="카메라 오류: "+e2.name+" · 화면을 눌러 다시 켜기"}}}
-startCam();document.addEventListener("click",()=>{if(!$("cam").srcObject)startCam()},{once:false});
-function fromFile(inp){let f=inp.files[0];if(!f)return;let img=new Image();img.onload=()=>{let cv=$("cv");cv.width=img.width;cv.height=img.height;let x=cv.getContext("2d");x.drawImage(img,0,0);let bh=cv.height*.14;x.fillStyle="rgba(0,0,0,.75)";x.fillRect(0,cv.height-bh,cv.width,bh);x.fillStyle="#fff";x.font=`bold ${bh*.28}px sans-serif`;x.fillText(address,cv.width*.04,cv.height-bh*.55);x.fillText(new Date().toLocaleString("ko-KR"),cv.width*.04,cv.height-bh*.2);let url=cv.toDataURL("image/jpeg",.92);photos.push(url);let im=document.createElement("img");im.src=url;im.onclick=()=>open(url);$("thumbs").appendChild(im);$("photoCount").textContent="신고 사진 "+photos.length+"장";$("thumbCount").textContent="신고 사진 "+photos.length+"장"};img.src=URL.createObjectURL(f)}
+let camStarting=false,camReady=false,geoStarted=false;
+function camMsg(t){let s=$("camStatus");s.textContent=t;s.classList.remove("hide")}
+$("cam").addEventListener("playing",()=>{camReady=true;$("camStatus").classList.add("hide")});
+async function startCam(){
+ if(camStarting||camReady)return;camStarting=true;camMsg("카메라 켜는 중…\n권한 창이 뜨면 허용을 눌러 주세요");
+ try{
+  if(!window.isSecureContext)throw Object.assign(new Error("insecure"),{name:"InsecureContext"});
+  if(!navigator.mediaDevices?.getUserMedia)throw Object.assign(new Error("unsupported"),{name:"NotSupportedError"});
+  let st=null,lastErr=null;
+  for(let c of [{video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false},{video:{facingMode:{ideal:"environment"}},audio:false},{video:true,audio:false}]){
+   try{st=await navigator.mediaDevices.getUserMedia(c);break}catch(e){lastErr=e;if(e.name==="NotAllowedError"||e.name==="NotFoundError"||e.name==="NotReadableError")break}
+  }
+  if(!st)throw lastErr;
+  let v=$("cam");if(v.srcObject)v.srcObject.getTracks().forEach(t=>t.stop());
+  v.srcObject=st;await v.play();
+ }catch(e){
+  camReady=false;
+  let guide={"NotAllowedError":"카메라 권한이 막혀 있습니다.\n주소창 왼쪽 아이콘 → 권한 → 카메라 허용 후\n이 화면을 눌러 주세요",
+   "NotFoundError":"카메라를 찾을 수 없습니다.\n이 화면을 눌러 다시 시도해 주세요",
+   "NotReadableError":"다른 앱이 카메라를 쓰고 있습니다.\n카메라 앱을 닫고 이 화면을 눌러 주세요",
+   "InsecureContext":"보안 주소(https)가 아니라 카메라를 못 켭니다",
+   "NotSupportedError":"이 브라우저는 화면 안 카메라를 지원하지 않습니다"}[e.name]
+   ||("카메라 오류: "+e.name+"\n이 화면을 눌러 다시 시도해 주세요");
+  camMsg(guide);
+ }finally{camStarting=false;startGeo()}
+}
+function startGeo(){if(geoStarted)return;geoStarted=true;$("addr").textContent="위치 확인 중";
 navigator.geolocation?.getCurrentPosition(async p=>{lat=p.coords.latitude;lng=p.coords.longitude;
 try{let r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ko`);let j=await r.json();
 address=(j.display_name||"").split(",").reverse().join(" ").trim()}catch(e){address=lat.toFixed(5)+", "+lng.toFixed(5)}
-$("addr").textContent=address},()=>$("addr").textContent="위치 권한이 필요합니다");
-function capture(){let v=$("cam"),cv=$("cv");cv.width=v.videoWidth||1080;cv.height=v.videoHeight||1440;let x=cv.getContext("2d");
+$("addr").textContent=address},()=>$("addr").textContent="위치 권한이 필요합니다",{timeout:10000})}
+startCam();
+function fromFile(inp){let f=inp.files[0];if(!f)return;let img=new Image();img.onload=()=>{let cv=$("cv");cv.width=img.width;cv.height=img.height;let x=cv.getContext("2d");x.drawImage(img,0,0);let bh=cv.height*.14;x.fillStyle="rgba(0,0,0,.75)";x.fillRect(0,cv.height-bh,cv.width,bh);x.fillStyle="#fff";x.font=`bold ${bh*.28}px sans-serif`;x.fillText(address,cv.width*.04,cv.height-bh*.55);x.fillText(new Date().toLocaleString("ko-KR"),cv.width*.04,cv.height-bh*.2);let url=cv.toDataURL("image/jpeg",.92);photos.push(url);let im=document.createElement("img");im.src=url;im.onclick=()=>open(url);$("thumbs").appendChild(im);$("photoCount").textContent="신고 사진 "+photos.length+"장";$("thumbCount").textContent="신고 사진 "+photos.length+"장"};img.src=URL.createObjectURL(f)}
+function capture(){let v=$("cam");if(!camReady||!v.videoWidth){camMsg("카메라가 아직 안 켜졌습니다.\n이 화면을 눌러 켜 주세요");startCam();return}let cv=$("cv");cv.width=v.videoWidth||1080;cv.height=v.videoHeight||1440;let x=cv.getContext("2d");
 x.drawImage(v,0,0,cv.width,cv.height);let bh=cv.height*.14;x.fillStyle="rgba(0,0,0,.75)";x.fillRect(0,cv.height-bh,cv.width,bh);
 x.fillStyle="#f5a623";x.fillRect(0,cv.height-bh,cv.width*.012,bh);x.fillStyle="#fff";let now=new Date();
 x.font=`bold ${bh*.24}px sans-serif`;x.fillText(address,cv.width*.04,cv.height-bh*.72);
@@ -81,7 +109,8 @@ function callOp(){record("전화");location.href="tel:"+OPS[sel][3]}
 async function oneTouch(){await kakao()}
 async function pickle(){let t=`${OPS[sel][0]} 고객센터 ${OPS[sel][3]} 로 전화해서 신고해줘. ${kakaoText()}`;await navigator.clipboard.writeText(t);record("피클 전화");alert("피클 요청 문구를 복사했습니다")}
 async function civil(){await navigator.clipboard.writeText("[반복 불법주차 민원]\n"+kakaoText());record("민원");open("https://www.safetyreport.go.kr")}
-function showMap(){if(!map){map=L.map("map").setView([lat||37.615,lng||126.715],15);
+function showMap(){if(!window.L){let s=document.createElement("script");s.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";s.onload=showMap;$("mapInfo").textContent="지도 불러오는 중";document.head.appendChild(s);return}
+if(!map){map=L.map("map").setView([lat||37.615,lng||126.715],15);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map)}
 let n=0;history.forEach(h=>{let p=h.split("|");if(p[5]&&p[6]){L.marker([+p[5],+p[6]]).addTo(map).bindPopup(p[2]+" "+p[0]);n++}});
 $("mapInfo").textContent="신고 장소 "+n+"곳 표시 중";setTimeout(()=>map.invalidateSize(),100)}

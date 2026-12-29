@@ -8,7 +8,7 @@ nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;border-t
 #map{height:60vh}.row{display:flex;gap:8px}.row button{flex:1}</style></head><body>
 <section id="s-촬영" class="on"><video id="cam" autoplay playsinline></video><p id="addr">위치 확인 중</p>
 <button class="big orange" onclick="capture()">촬영</button><p id="photoCount">신고 사진 0장</p></section>
-<section id="s-신고"><img id="thumb" class="photo" alt="신고 사진"><p id="thumbCount"></p><div id="ops"></div>
+<section id="s-신고"><div id="thumbs" style="display:flex;gap:6px;overflow-x:auto"></div><p id="thumbCount"></p><div id="ops"></div>
 <p>업체별 대수 (버튼으로 수정)</p><div id="counts"></div>
 <input id="device" placeholder="기기번호 (쉼표로 여러 대)"><input id="place" placeholder="장소명 (비우면 GPS 자동)">
 <div class="row"><button class="big" onclick="mail()">이메일 보내기</button><button class="big" onclick="callOp()">전화 신고</button></div>
@@ -45,7 +45,9 @@ x.fillStyle="#f5a623";x.fillRect(0,cv.height-bh,cv.width*.012,bh);x.fillStyle="#
 x.font=`bold ${bh*.24}px sans-serif`;x.fillText(address,cv.width*.04,cv.height-bh*.72);
 x.font=`bold ${bh*.34}px sans-serif`;x.fillText(now.toTimeString().slice(0,5),cv.width*.04,cv.height-bh*.34);
 x.font=`${bh*.2}px sans-serif`;x.fillText(now.toLocaleDateString("ko-KR"),cv.width*.04,cv.height-bh*.08);
-let url=cv.toDataURL("image/jpeg",.92);photos.push(url);$("thumb").src=url;
+let url=cv.toDataURL("image/jpeg",.92);photos.push(url);
+let im=document.createElement("img");im.src=url;im.style.cssText="width:31%;height:110px;object-fit:cover;border-radius:8px;flex:none";
+im.onclick=()=>open(url);$("thumbs").appendChild(im);
 $("photoCount").textContent="신고 사진 "+photos.length+"장";$("thumbCount").textContent="신고 사진 "+photos.length+"장";
 let a=document.createElement("a");a.href=url;a.download="bangchikick.jpg";a.click()}
 function groups(){let g=Object.entries(counts).filter(([,n])=>n>0);return g.length?g:[[sel,1]]}

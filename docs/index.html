@@ -22,7 +22,7 @@ button.orange,label.orange{background:#ff6b00;color:#fff;font-weight:bold}
 nav{position:fixed;bottom:0;left:0;right:0;background:#111;display:flex;z-index:9999}
 nav button{flex:1;padding:15px;border:0;background:#111;color:#aaa}nav button.sel{color:#fff;font-weight:bold}
 #map{height:65vh;border-radius:12px}h3{margin:2px 0 7px;font-size:14px}p{margin:5px 0;font-size:13px}
-#photoModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10000;align-items:center;justify-content:center}#photoModal.on{display:flex}#photoModal img{max-width:96vw;max-height:92dvh;object-fit:contain;border-radius:10px}#photoModal button{position:absolute;top:14px;right:14px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;font-size:24px}</style></head><body><header>방치<span>킥</span><small>웹 v49 · 2026-12-29</small></header>
+#photoModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10000;align-items:center;justify-content:center}#photoModal.on{display:flex}#photoModal img{max-width:96vw;max-height:92dvh;object-fit:contain;border-radius:10px}#photoModal button{position:absolute;top:14px;right:14px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;font-size:24px}</style></head><body><header>방치<span>킥</span><small>웹 v50 · 2026-12-29</small></header>
 <section id="s-촬영" class="on"><div id="camWrap"><video id="cam" autoplay muted playsinline></video><div id="camStatus" onclick="startCam()">카메라 켜는 중…</div><button id="shutter" onclick="capture()">촬영</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><button class="big orange" onclick="capture()">촬영</button><label class="big" style="background:#e9ebef;text-align:center;cursor:pointer">사진 업로드<input type="file" accept="image/*" multiple hidden onchange="fromFiles(this)"></label></div><p id="addr">위치는 카메라 다음에 확인합니다</p>
 <p id="photoCount">신고 사진 0장</p></section>
 <section id="s-신고">
@@ -132,8 +132,41 @@ function mergeDeviceCodes(codes,trusted){
  counts[sel]=cur.length;renderCounts();
  $("thumbCount").textContent="신고 사진 "+photos.length+"장";
  return true}
+
+function analyzePhoto(source){
+ try{
+  let sw=source.naturalWidth||source.width,sh=source.naturalHeight||source.height;if(!sw||!sh)return;
+  let w=240,h=Math.max(1,Math.round(240*sh/sw)),cv=document.createElement("canvas");cv.width=w;cv.height=h;
+  let x=cv.getContext("2d",{willReadFrequently:true});x.drawImage(source,0,0,w,h);
+  let d=x.getImageData(0,0,w,h).data,classes=[[],[],[],[]];
+  for(let i=0;i<w*h;i++){let r=d[i*4],g=d[i*4+1],b=d[i*4+2],c=-1;
+   if(g>80&&g>r+25&&g>b)c=1;
+   else if(r>60&&g<90&&b>140&&b>r+50)c=0;
+   else if(r>190&&g>150&&b<100)c=2;
+   else if(b>120&&b>r+45&&b>g+25)c=7;
+   if(c>=0)classes[c].push(i)}
+  let best=null;
+  for(let op of [0,1,2,7]){let set=new Set(classes[op]);if(set.size<40)continue;
+   let seen=new Set(),boxes=[];
+   for(let start of set){if(seen.has(start))continue;let stack=[start],pts=[];seen.add(start);
+    while(stack.length){let j=stack.pop();pts.push(j);let px=j%w,py=(j/w)|0;
+     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){let nx=px+dx,ny=py+dy,k=ny*w+nx;
+      if(nx>=0&&nx<w&&ny>=0&&ny<h&&set.has(k)&&!seen.has(k)){seen.add(k);stack.push(k)}}}
+    if(pts.length>=20){let xs=pts.map(j=>j%w),ys=pts.map(j=>(j/w)|0);
+     boxes.push({n:pts.length,x1:Math.min(...xs),y1:Math.min(...ys),x2:Math.max(...xs),y2:Math.max(...ys)})}}
+   let merged=true;
+   while(merged){merged=false;
+    outer:for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){let a=boxes[i],b=boxes[j];
+     if(a.x1-12<=b.x2&&b.x1-12<=a.x2&&a.y1-12<=b.y2&&b.y1-12<=a.y2){
+      boxes[i]={n:a.n+b.n,x1:Math.min(a.x1,b.x1),y1:Math.min(a.y1,b.y1),x2:Math.max(a.x2,b.x2),y2:Math.max(a.y2,b.y2)};
+      boxes.splice(j,1);merged=true;break outer}}}
+   let score=set.size;
+   if(boxes.length&&(!best||score>best.score))best={op,count:boxes.length,score}}
+  if(best){sel=best.op;counts[best.op]=Math.max(counts[best.op]||0,best.count);
+   OPS.forEach((_,j)=>$("op"+j).classList.toggle("sel",j===sel));renderCounts()}
+ }catch(e){}}
 async function recognizeDevice(source){
- $("device").placeholder="기기번호 인식 중…";
+ $("device").placeholder="기기번호 인식 중…";analyzePhoto(source);
  try{
   let texts=[];
   if("BarcodeDetector" in window){
@@ -144,7 +177,11 @@ async function recognizeDevice(source){
   texts.forEach(detectOperator);
   if(!codes.length){
    await loadTesseract();
-   let result=await Tesseract.recognize(source,"eng",{tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"});
+   let sw=source.naturalWidth||source.width,sh=source.naturalHeight||source.height;
+   let ocrSource=source;
+   if(sw&&sh){let oc=document.createElement("canvas");oc.width=Math.round(sw*.92);oc.height=Math.round(sh*.85);
+    oc.getContext("2d").drawImage(source,0,0,oc.width,oc.height,0,0,oc.width,oc.height);ocrSource=oc}
+   let result=await Tesseract.recognize(ocrSource,"eng",{tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"});
    let text=result?.data?.text||"";detectOperator(text);
    let words=(result?.data?.words||[]).filter(w=>w.confidence>=75).map(w=>w.text).join(" ");
    codes=extractDeviceCodes(words);if(!codes.length)codes=extractDeviceCodes(text);
@@ -168,9 +205,9 @@ let im=document.createElement("img");im.src=url;
 addThumb(url);
 $("photoCount").textContent="신고 사진 "+photos.length+"장";$("thumbCount").textContent="신고 사진 "+photos.length+"장";
 let a=document.createElement("a");a.href=url;a.download="bangchikick.jpg";a.click()}
-function groups(){let g=Object.entries(counts).filter(([,n])=>n>0);return g.length?g:[[sel,1]]}
+function groups(){return Object.entries(counts).filter(([,n])=>n>0)}
 function place(){let pv=$("place").value.trim();let base=(address||pv).replace("대한민국 ","").replace("경기도 ","");return pv&&address&&pv.startsWith(address)?pv:(pv&&address&&!base.includes(pv)?base+" "+pv:base)}
-function kakaoText(){return "위치: "+place()+"\n업체: "+groups().map(([i,n])=>OPS[i][1]+n+"대").join(", ")}
+function kakaoText(){let g=groups();return "위치: "+place()+"\n업체: "+(g.length?g.map(([i,n])=>OPS[i][1]+n+"대").join(", "):"미확인")}
 function record(ch){history.unshift([new Date().toLocaleString("ko-KR"),place(),OPS[sel][0],$("device").value||"미확인",ch,lat,lng].join("|"));
 localStorage.setItem("bangchikick-history",JSON.stringify(history.slice(0,200)))}
 async function copyText(){await navigator.clipboard.writeText(kakaoText());alert("복사했습니다\n"+kakaoText())}

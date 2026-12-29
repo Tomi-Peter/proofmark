@@ -50,6 +50,9 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -1208,23 +1211,22 @@ private fun ProofMarkScreen() {
         ) {
         if (selectedMode == "신고") {
             if (capturedPhotos.isNotEmpty()) {
-                AndroidView(
-                    factory = { ctx ->
-                        android.widget.ImageView(ctx).apply {
-                            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                val thumbBitmap = remember(capturedPhotos.last()) {
+                    runCatching {
+                        context.contentResolver.openInputStream(capturedPhotos.last())?.use {
+                            val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                            BitmapFactory.decodeStream(it, null, opts)
                         }
-                    },
-                    update = { view ->
-                        val bmp = runCatching {
-                            context.contentResolver.openInputStream(capturedPhotos.last())?.use {
-                                val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-                                BitmapFactory.decodeStream(it, null, opts)
-                            }
-                        }.getOrNull()
-                        if (bmp != null) view.setImageBitmap(bmp)
-                    },
-                    modifier = Modifier.fillMaxWidth().height(140.dp).padding(horizontal = 16.dp)
-                )
+                    }.getOrNull()
+                }
+                if (thumbBitmap != null) {
+                    Image(
+                        bitmap = thumbBitmap.asImageBitmap(),
+                        contentDescription = "신고 사진",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().height(140.dp).padding(horizontal = 16.dp)
+                    )
+                }
                 Text(
                     "신고 사진 ${capturedPhotos.size}장",
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),

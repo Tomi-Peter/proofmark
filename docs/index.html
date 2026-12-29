@@ -48,7 +48,7 @@ d.innerHTML=o[1]+'<b id="count'+i+'">0대</b>';
 let m=document.createElement("button");m.textContent="-";m.onclick=e=>{e.stopPropagation();counts[i]=Math.max(0,(counts[i]||0)-1);renderCounts()};
 let pl=document.createElement("button");pl.textContent="+";pl.onclick=e=>{e.stopPropagation();counts[i]=(counts[i]||0)+1;renderCounts()};
 d.append(m,pl);d.onclick=()=>{sel=i;OPS.forEach((_,j)=>$("op"+j).classList.toggle("sel",j===i))};$("ops").appendChild(d)});
-function renderCounts(){OPS.forEach((o,i)=>{$("count"+i).textContent=(counts[i]||0)+"대"})})}
+function renderCounts(){OPS.forEach((o,i)=>{$("count"+i).textContent=(counts[i]||0)+"대"})} 
 async function startCam(){try{let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
 $("cam").srcObject=st;await $("cam").play()}catch(e){try{let st=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
 $("cam").srcObject=st;await $("cam").play()}catch(e2){$("addr").textContent="카메라를 켤 수 없습니다: "+e2.name}}}

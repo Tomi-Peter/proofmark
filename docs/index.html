@@ -22,7 +22,7 @@ button.orange,label.orange{background:#ff6b00;color:#fff;font-weight:bold}
 nav{position:fixed;bottom:0;left:0;right:0;background:#111;display:flex;z-index:9999}
 nav button{flex:1;padding:15px;border:0;background:#111;color:#aaa}nav button.sel{color:#fff;font-weight:bold}
 #map{height:65vh;border-radius:12px}h3{margin:2px 0 7px;font-size:14px}p{margin:5px 0;font-size:13px}
-</style></head><body><header>방치<span>킥</span><small>웹 v44 · 2026-12-29</small></header>
+</style></head><body><header>방치<span>킥</span><small>웹 v45 · 2026-12-29</small></header>
 <section id="s-촬영" class="on"><div id="camWrap"><video id="cam" autoplay muted playsinline></video><div id="camStatus" onclick="startCam()">카메라 켜는 중…</div><button id="shutter" onclick="capture()">촬영</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><button class="big orange" onclick="capture()">촬영</button><label class="big" style="background:#e9ebef;text-align:center;cursor:pointer">사진 업로드<input type="file" accept="image/*" multiple hidden onchange="fromFiles(this)"></label></div><p id="addr">위치는 카메라 다음에 확인합니다</p>
 <p id="photoCount">신고 사진 0장</p></section>
 <section id="s-신고">
@@ -113,8 +113,7 @@ function extractDeviceCodes(text){
  let add=v=>{v=String(v||"").toUpperCase().replace(/[^A-Z0-9-]/g,"");if(v.length>=4&&v.length<=20&&!out.includes(v))out.push(v)};
  try{let u=new URL(raw);["id","device","deviceId","code","serial","bike","scooter"].forEach(k=>add(u.searchParams.get(k)));
   u.pathname.split("/").forEach(seg=>{if(/^[A-Za-z]{1,3}-?\d{3,8}$/.test(seg)||/^\d{5,8}$/.test(seg))add(seg)})}catch(e){}
- let compact=up.replace(/[^A-Z0-9-]/g,"");
- (compact.match(/[A-Z]{2}\d{3}(?!\d)/g)||[]).forEach(add);
+ (up.match(/\b[A-Z]{2}[\s-]?\d{3}\b/g)||[]).forEach(v=>add(v.replace(/[\s-]/g,"")));
  (up.match(/\b[A-Z]{1,3}-?\d{4,8}\b/g)||[]).forEach(add);
  (up.match(/\b\d{5,8}\b/g)||[]).forEach(add);
  return out}
@@ -123,13 +122,13 @@ function detectOperator(text){
  let rules=[[0,/beam|neuron/],[1,/gbike|gcoo/],[2,/kakao/],[3,/swing/],[4,/deer|deering/],[5,/xingxing/],[6,/kickgoing/],[7,/elecle|nine2one/]];
  let hit=rules.find(([,re])=>re.test(t));if(!hit)return;
  sel=hit[0];OPS.forEach((_,j)=>$("op"+j).classList.toggle("sel",j===sel))}
-function mergeDeviceCodes(codes){
+function mergeDeviceCodes(codes,trusted){
  if(!codes.length)return false;
  let cur=$("device").value.split(",").map(x=>x.trim()).filter(Boolean);
  codes.forEach(c=>{if(!cur.includes(c))cur.push(c)});
  $("device").value=cur.join(", ");
- counts[sel]=Math.max(counts[sel]||0,cur.length);renderCounts();
- $("thumbCount").textContent="신고 사진 "+photos.length+"장 · 기기번호 "+cur.join(", ");
+ if(trusted)counts[sel]=Math.max(counts[sel]||0,cur.length);renderCounts();
+ $("thumbCount").textContent="신고 사진 "+photos.length+"장";
  return true}
 async function recognizeDevice(source){
  $("device").placeholder="기기번호 인식 중…";
@@ -144,9 +143,12 @@ async function recognizeDevice(source){
   if(!codes.length){
    await loadTesseract();
    let result=await Tesseract.recognize(source,"eng",{tessedit_char_whitelist:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"});
-   let text=result?.data?.text||"";detectOperator(text);codes=extractDeviceCodes(text);
+   let text=result?.data?.text||"";detectOperator(text);
+   let words=(result?.data?.words||[]).filter(w=>w.confidence>=75).map(w=>w.text).join(" ");
+   codes=extractDeviceCodes(words);if(!codes.length)codes=extractDeviceCodes(text);
+   codes=codes.slice(0,1);
   }
-  if(!mergeDeviceCodes(codes))$("thumbCount").textContent="신고 사진 "+photos.length+"장 · 기기번호 인식 실패";
+  if(!mergeDeviceCodes(codes,texts.length>0))$("thumbCount").textContent="신고 사진 "+photos.length+"장 · 기기번호 인식 실패";
  }catch(e){$("thumbCount").textContent="신고 사진 "+photos.length+"장 · 기기번호 인식 실패"}
  $("device").placeholder="기기번호 (쉼표로 여러 대)"}
 function fromFiles(inp){[...inp.files].forEach(f=>fromFile({files:[f]}))}

@@ -77,7 +77,7 @@ class MainActivity : Activity() {
         web.settings.apply {
             javaScriptEnabled = true; domStorageEnabled = true; databaseEnabled = true
             mediaPlaybackRequiresUserGesture = false; allowFileAccess = true; allowContentAccess = true
-            setGeolocationEnabled(true); loadsImagesAutomatically = true
+            setGeolocationEnabled(true); loadsImagesAutomatically = true; cacheMode = WebSettings.LOAD_NO_CACHE
         }
         web.addJavascriptInterface(Bridge(), "AndroidShare"); web.addJavascriptInterface(AddressBridge(), "AndroidAddress")
         web.webChromeClient = object : WebChromeClient() {
@@ -131,7 +131,7 @@ class MainActivity : Activity() {
                 } catch (e: Exception) { }
             }
         }
-        web.loadUrl("https://tomi-peter.github.io/proofmark/?v=63&app=1")
+        web.loadUrl("https://tomi-peter.github.io/proofmark/?app=1&t=" + System.currentTimeMillis())
     }
 
     @Deprecated("Deprecated in Java")

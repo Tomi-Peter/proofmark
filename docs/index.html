@@ -19,7 +19,7 @@ nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;border-t
 nav button{flex:1;padding:16px;border:0;background:#fff}nav button.sel{font-weight:bold;color:#ff6b00}
 #map{height:65vh;border-radius:14px}h3{margin:4px 0 8px;font-size:15px}p{margin:6px 0}
 </style></head><body>
-<section id="s-촬영" class="on"><video id="cam" autoplay playsinline></video><p id="addr">위치 확인 중</p>
+<section id="s-촬영" class="on"><video id="cam" autoplay muted playsinline></video><button class="big orange" onclick="startCam()">카메라 켜기</button><p id="addr">위치 확인 중</p>
 <button class="big orange" onclick="capture()">촬영</button><p id="photoCount">신고 사진 0장</p></section>
 <section id="s-신고">
 <div class="card"><div id="thumbs"></div><p id="thumbCount">신고 사진 0장</p></div>
@@ -49,7 +49,10 @@ let m=document.createElement("button");m.textContent="-";m.onclick=e=>{e.stopPro
 let pl=document.createElement("button");pl.textContent="+";pl.onclick=e=>{e.stopPropagation();counts[i]=(counts[i]||0)+1;renderCounts()};
 d.append(m,pl);d.onclick=()=>{sel=i;OPS.forEach((_,j)=>$("op"+j).classList.toggle("sel",j===i))};$("ops").appendChild(d)});
 function renderCounts(){OPS.forEach((o,i)=>{$("count"+i).textContent=(counts[i]||0)+"대"})})}
-navigator.mediaDevices?.getUserMedia({video:{facingMode:"environment"}}).then(s=>$("cam").srcObject=s).catch(()=>$("addr").textContent="카메라 권한이 필요합니다");
+async function startCam(){try{let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+$("cam").srcObject=st;await $("cam").play()}catch(e){try{let st=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+$("cam").srcObject=st;await $("cam").play()}catch(e2){$("addr").textContent="카메라를 켤 수 없습니다: "+e2.name}}}
+startCam();
 navigator.geolocation?.getCurrentPosition(async p=>{lat=p.coords.latitude;lng=p.coords.longitude;
 try{let r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ko`);let j=await r.json();
 address=(j.display_name||"").split(",").reverse().join(" ").trim()}catch(e){address=lat.toFixed(5)+", "+lng.toFixed(5)}

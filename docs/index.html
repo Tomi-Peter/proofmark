@@ -9,8 +9,8 @@ video{width:100%;height:60vh;object-fit:cover;background:#000;border-radius:12px
 .card{background:#fff;border-radius:12px;padding:8px;margin:6px 0;box-shadow:0 1px 3px #0001}
 #ops{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 .op{background:#f1f2f4;border:2px solid transparent;border-radius:10px;padding:6px 2px;text-align:center;font-size:12px}
-.op.sel{border-color:#ff6b00;background:#fff3ea}.op b{display:block;font-size:14px;margin:2px 0}
-.op button{border:0;border-radius:50%;width:26px;height:26px;background:#fff;font-size:15px;margin:0 1px}
+.op.sel{border-color:#ff6b00;background:#fff3ea}.op b{font-size:13px;min-width:28px;display:inline-block}.step{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:999px;margin-top:4px;padding:2px}
+.op button{border:0;border-radius:50%;width:24px;height:24px;background:#f1f2f4;font-size:15px}
 input{width:100%;padding:9px;margin:3px 0;border:1px solid #ddd;border-radius:9px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 button.big{width:100%;padding:10px;border:0;border-radius:10px;background:#fff;font-size:13px;box-shadow:0 1px 3px #0001}
@@ -44,10 +44,10 @@ const $=id=>document.getElementById(id);
 b.onclick=()=>{document.querySelectorAll("section").forEach(s=>s.classList.remove("on"));$("s-"+t).classList.add("on");
 document.querySelectorAll("nav button").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");if(t==="지도")showMap();if(t==="이력")showHist();};$("tabs").appendChild(b)});
 OPS.forEach((o,i)=>{let d=document.createElement("div");d.className="op"+(i?"":" sel");d.id="op"+i;
-d.innerHTML=o[1]+'<b id="count'+i+'">0대</b>';
+d.innerHTML=o[1]+'<div class="step"></div>';let step=d.querySelector('.step');let b=document.createElement('b');b.id='count'+i;b.textContent='0대';
 let m=document.createElement("button");m.textContent="-";m.onclick=e=>{e.stopPropagation();counts[i]=Math.max(0,(counts[i]||0)-1);renderCounts()};
 let pl=document.createElement("button");pl.textContent="+";pl.onclick=e=>{e.stopPropagation();counts[i]=(counts[i]||0)+1;renderCounts()};
-d.append(m,pl);d.onclick=()=>{sel=i;OPS.forEach((_,j)=>$("op"+j).classList.toggle("sel",j===i))};$("ops").appendChild(d)});
+step.append(m,b,pl);d.onclick=()=>{sel=i;OPS.forEach((_,j)=>$("op"+j).classList.toggle("sel",j===i))};$("ops").appendChild(d)});
 function renderCounts(){OPS.forEach((o,i)=>{$("count"+i).textContent=(counts[i]||0)+"대"})} 
 async function startCam(){try{let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
 $("cam").srcObject=st;await $("cam").play()}catch(e){try{let st=await navigator.mediaDevices.getUserMedia({video:true,audio:false});

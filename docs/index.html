@@ -22,7 +22,7 @@ button.orange,label.orange{background:#ff6b00;color:#fff;font-weight:bold}
 nav{position:fixed;bottom:0;left:0;right:0;background:#111;display:flex;z-index:9999}
 nav button{flex:1;padding:15px;border:0;background:#111;color:#aaa}nav button.sel{color:#fff;font-weight:bold}
 #map{height:65vh;border-radius:12px}h3{margin:2px 0 7px;font-size:14px}p{margin:5px 0;font-size:13px}
-</style></head><body><header>방치<span>킥</span><small>웹 v41 · 2026-12-29</small></header>
+</style></head><body><header>방치<span>킥</span><small>웹 v42 · 2026-12-29</small></header>
 <section id="s-촬영" class="on"><div id="camWrap"><video id="cam" autoplay muted playsinline></video><div id="camStatus" onclick="startCam()">카메라 켜는 중…</div><button id="shutter" onclick="capture()">촬영</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><button class="big orange" onclick="capture()">촬영</button><label class="big" style="background:#e9ebef;text-align:center;cursor:pointer">사진 업로드<input type="file" accept="image/*" multiple hidden onchange="fromFiles(this)"></label></div><p id="addr">위치는 카메라 다음에 확인합니다</p>
 <p id="photoCount">신고 사진 0장</p></section>
 <section id="s-신고">
@@ -108,7 +108,9 @@ function kakaoText(){return "위치 : "+place()+"\n업체 : "+groups().map(([i,n
 function record(ch){history.unshift([new Date().toLocaleString("ko-KR"),place(),OPS[sel][0],$("device").value||"미확인",ch,lat,lng].join("|"));
 localStorage.setItem("bangchikick-history",JSON.stringify(history.slice(0,200)))}
 async function copyText(){await navigator.clipboard.writeText(kakaoText());alert("복사했습니다\n"+kakaoText())}
-async function kakao(){await navigator.clipboard.writeText(kakaoText());record("김포시 신고방");open("https://open.kakao.com/o/gKiEfeyg")}
+async function kakao(){await navigator.clipboard.writeText(kakaoText());record("김포시 신고방");
+try{let files=await Promise.all(photos.map(async(u,i)=>new File([await(await fetch(u)).blob()],"bangchikick"+(i+1)+".jpg",{type:"image/jpeg"})));
+await navigator.share({text:kakaoText(),files})}catch(e){open("https://open.kakao.com/o/gKiEfeyg")}}
 async function mailShare(){let o=OPS[sel];let body=`안녕하세요.
 
 ${kakaoText()}

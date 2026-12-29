@@ -118,7 +118,7 @@ class MainActivity : Activity() {
                 } catch (e: Exception) { }
             }
         }
-        web.loadUrl("https://tomi-peter.github.io/proofmark/?v=59&app=1")
+        web.loadUrl("https://tomi-peter.github.io/proofmark/?v=60&app=1")
     }
 
     @Deprecated("Deprecated in Java")

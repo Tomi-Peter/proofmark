@@ -1214,7 +1214,15 @@ private fun ProofMarkScreen() {
                             scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
                         }
                     },
-                    update = { view -> view.setImageURI(capturedPhotos.last()) },
+                    update = { view ->
+                        val bmp = runCatching {
+                            context.contentResolver.openInputStream(capturedPhotos.last())?.use {
+                                val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                                BitmapFactory.decodeStream(it, null, opts)
+                            }
+                        }.getOrNull()
+                        if (bmp != null) view.setImageBitmap(bmp)
+                    },
                     modifier = Modifier.fillMaxWidth().height(140.dp).padding(horizontal = 16.dp)
                 )
                 Text(

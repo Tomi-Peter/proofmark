@@ -1,0 +1,68 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>방치킥</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>body{font-family:sans-serif;margin:0;padding-bottom:70px}section{display:none;padding:12px}section.on{display:block}
+video,img.photo{width:100%;height:320px;object-fit:cover;background:#000}.chip{border:0;border-radius:999px;padding:12px 16px;margin:4px;background:#eee}
+.chip.sel{background:#000;color:#fff}.chip.count.on{background:#ff6b00;color:#fff}button.big{width:100%;padding:16px;border:0;border-radius:999px;margin:6px 0;background:#eee;font-size:16px}
+button.orange{background:#ff6b00;color:#fff}input{width:100%;padding:14px;margin:6px 0;box-sizing:border-box}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;border-top:1px solid #ddd}nav button{flex:1;padding:18px;border:0;background:#fff}nav button.sel{font-weight:bold}
+#map{height:60vh}.row{display:flex;gap:8px}.row button{flex:1}</style></head><body>
+<section id="s-촬영" class="on"><video id="cam" autoplay playsinline></video><p id="addr">위치 확인 중</p>
+<button class="big orange" onclick="capture()">촬영</button><p id="photoCount">신고 사진 0장</p></section>
+<section id="s-신고"><img id="thumb" class="photo" alt="신고 사진"><p id="thumbCount"></p><div id="ops"></div>
+<p>업체별 대수 (버튼으로 수정)</p><div id="counts"></div>
+<input id="device" placeholder="기기번호 (쉼표로 여러 대)"><input id="place" placeholder="장소명 (비우면 GPS 자동)">
+<div class="row"><button class="big" onclick="mail()">이메일 보내기</button><button class="big" onclick="callOp()">전화 신고</button></div>
+<button class="big orange" onclick="oneTouch()">원터치 전체 신고</button>
+<div class="row"><button class="big" onclick="kakao()">김포시 신고방</button><button class="big" onclick="copyText()">문구 복사</button></div>
+<div class="row"><button class="big" onclick="pickle()">피클 전화 맡기기</button><button class="big" onclick="civil()">반복신고 민원</button></div></section>
+<section id="s-지도"><div id="map"></div><p id="mapInfo"></p></section>
+<section id="s-이력"><h2 id="histTitle"></h2><div id="hist"></div>
+<button class="big" onclick="exportHist()">이력 백업 내보내기</button></section>
+<nav id="tabs"></nav><canvas id="cv" hidden></canvas>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+const OPS=[["빔·뉴론","빔","support-kr@ridebeam.com","18775025"],["지쿠","지쿠","help@gbike.io","18335748"],["카카오T 바이크","카카오","help.service@kakaomobility.com","15999400"],["스윙","스윙","hello@theswing.co.kr","16884356"],["디어","디어","cs@deering.co","15772956"],["씽씽","씽씽","help@xingxingmobility.com","16703737"],["킥고잉","킥고잉","help@xingxingmobility.com","18007492"],["일레클","일레클","contact@nine2one.io","18001192"]];
+let sel=0,counts={},photos=[],lat=null,lng=null,address="",map=null;
+let history=JSON.parse(localStorage.getItem("bangchikick-history")||"[]");
+const $=id=>document.getElementById(id);
+["촬영","신고","지도","이력"].forEach((t,i)=>{let b=document.createElement("button");b.textContent=t;if(!i)b.className="sel";
+b.onclick=()=>{document.querySelectorAll("section").forEach(s=>s.classList.remove("on"));$("s-"+t).classList.add("on");
+document.querySelectorAll("nav button").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");if(t==="지도")showMap();if(t==="이력")showHist();};$("tabs").appendChild(b)});
+OPS.forEach((o,i)=>{let b=document.createElement("button");b.className="chip"+(i?"":" sel");b.textContent=o[0];
+b.onclick=()=>{sel=i;document.querySelectorAll("#ops .chip").forEach((x,j)=>x.classList.toggle("sel",j===i))};$("ops").appendChild(b);
+let c=document.createElement("button");c.className="chip count";c.id="count"+i;c.textContent=o[1]+" 0대 +";
+c.onclick=()=>{counts[i]=(counts[i]||0)+1;renderCounts()};$("counts").appendChild(c)});
+function renderCounts(){OPS.forEach((o,i)=>{let c=$("count"+i);c.textContent=o[1]+" "+(counts[i]||0)+"대 +";c.classList.toggle("on",!!counts[i])})}
+navigator.mediaDevices?.getUserMedia({video:{facingMode:"environment"}}).then(s=>$("cam").srcObject=s).catch(()=>$("addr").textContent="카메라 권한이 필요합니다");
+navigator.geolocation?.getCurrentPosition(async p=>{lat=p.coords.latitude;lng=p.coords.longitude;
+try{let r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ko`);let j=await r.json();
+address=(j.display_name||"").split(",").reverse().join(" ").trim()}catch(e){address=lat.toFixed(5)+", "+lng.toFixed(5)}
+$("addr").textContent=address},()=>$("addr").textContent="위치 권한이 필요합니다");
+function capture(){let v=$("cam"),cv=$("cv");cv.width=v.videoWidth||1080;cv.height=v.videoHeight||1440;let x=cv.getContext("2d");
+x.drawImage(v,0,0,cv.width,cv.height);let bh=cv.height*.14;x.fillStyle="rgba(0,0,0,.75)";x.fillRect(0,cv.height-bh,cv.width,bh);
+x.fillStyle="#f5a623";x.fillRect(0,cv.height-bh,cv.width*.012,bh);x.fillStyle="#fff";let now=new Date();
+x.font=`bold ${bh*.24}px sans-serif`;x.fillText(address,cv.width*.04,cv.height-bh*.72);
+x.font=`bold ${bh*.34}px sans-serif`;x.fillText(now.toTimeString().slice(0,5),cv.width*.04,cv.height-bh*.34);
+x.font=`${bh*.2}px sans-serif`;x.fillText(now.toLocaleDateString("ko-KR"),cv.width*.04,cv.height-bh*.08);
+let url=cv.toDataURL("image/jpeg",.92);photos.push(url);$("thumb").src=url;
+$("photoCount").textContent="신고 사진 "+photos.length+"장";$("thumbCount").textContent="신고 사진 "+photos.length+"장";
+let a=document.createElement("a");a.href=url;a.download="bangchikick.jpg";a.click()}
+function groups(){let g=Object.entries(counts).filter(([,n])=>n>0);return g.length?g:[[sel,1]]}
+function place(){return (address||$("place").value).replace("대한민국 ","").replace("경기도 ","")}
+function kakaoText(){return "위치 : "+place()+"\n업체 : "+groups().map(([i,n])=>OPS[i][1]+n+"대").join(", ")}
+function record(ch){history.unshift([new Date().toLocaleString("ko-KR"),place(),OPS[sel][0],$("device").value||"미확인",ch,lat,lng].join("|"));
+localStorage.setItem("bangchikick-history",JSON.stringify(history.slice(0,200)))}
+async function copyText(){await navigator.clipboard.writeText(kakaoText());alert("복사했습니다\n"+kakaoText())}
+async function kakao(){await navigator.clipboard.writeText(kakaoText());record("김포시 신고방");open("https://open.kakao.com/o/gKiEfeyg")}
+function mail(){let o=OPS[sel];record("이메일");location.href=`mailto:${o[2]}?subject=${encodeURIComponent("[불법주차 신고] "+place()+" "+o[0])}&body=${encodeURIComponent(kakaoText()+"\n기기번호: "+($("device").value||"미확인")+"\n즉시 수거와 재발 방지 대책을 요구합니다. 사진은 첨부해 주세요.")}`}
+function callOp(){record("전화");location.href="tel:"+OPS[sel][3]}
+async function oneTouch(){await kakao()}
+async function pickle(){let t=`${OPS[sel][0]} 고객센터 ${OPS[sel][3]} 로 전화해서 신고해줘. ${kakaoText()}`;await navigator.clipboard.writeText(t);record("피클 전화");alert("피클 요청 문구를 복사했습니다")}
+async function civil(){await navigator.clipboard.writeText("[반복 불법주차 민원]\n"+kakaoText());record("민원");open("https://www.safetyreport.go.kr")}
+function showMap(){if(!map){map=L.map("map").setView([lat||37.615,lng||126.715],15);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map)}
+let n=0;history.forEach(h=>{let p=h.split("|");if(p[5]&&p[6]){L.marker([+p[5],+p[6]]).addTo(map).bindPopup(p[2]+" "+p[0]);n++}});
+$("mapInfo").textContent="신고 장소 "+n+"곳 표시 중";setTimeout(()=>map.invalidateSize(),100)}
+function showHist(){$("histTitle").textContent="신고 이력 "+history.length+"건";
+$("hist").innerHTML=history.length?history.slice(0,20).map(h=>{let p=h.split("|");return `<p>${p[0]} · ${p[2]} ${p[3]} · ${p[4]}</p>`}).join(""):"<p>아직 신고 이력이 없습니다.</p>"}
+async function exportHist(){if(!history.length)return alert("내보낼 이력이 없습니다");await navigator.clipboard.writeText(history.join("\n"));alert("이력을 복사했습니다")}
+</script></body></html>
